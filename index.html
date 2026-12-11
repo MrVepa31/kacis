@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaçış</title>
+<meta name="description" content="Kaçış: koyunun çıkışa kaçmasına yardım et! Balyaların, nehrin ve lavın arasından kaydırarak çık.">
+<meta name="theme-color" content="#3d9be0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kaçış">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --hucre: 52px; --n: 8; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #3d9be0 0%, #7cc4f2 45%, #d5eefc 100%) fixed;
+    color: #17405f;
+    font-family: system-ui, sans-serif;
+    user-select: none;
+    overflow-x: hidden;
+  }
+  /* ---------- Gökyüzü ---------- */
+  .gok { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .gok.on { z-index: 3; }
+  .gunes { position: absolute; right: 9%; top: 7%; width: 130px; height: 130px; }
+  .gunes .isik { position: absolute; inset: -90px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,244,170,.75) 0%, rgba(255,230,120,.25) 40%, rgba(255,230,120,0) 70%); }
+  .gunes .isinlar { position: absolute; inset: -38px; animation: don 60s linear infinite;
+    background: repeating-conic-gradient(rgba(255,240,150,.38) 0 5deg, transparent 5deg 15deg);
+    -webkit-mask: radial-gradient(circle, transparent 36%, #000 38%, transparent 70%);
+            mask: radial-gradient(circle, transparent 36%, #000 38%, transparent 70%); border-radius: 50%; }
+  .gunes .disk { position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #fffbe0, #ffe46b 55%, #ffc928);
+    box-shadow: 0 0 40px 12px rgba(255,220,90,.7); }
+  @keyframes don { to { transform: rotate(360deg); } }
+
+  .bulut { position: absolute; left: 0; animation: akis linear infinite; will-change: transform; }
+  .bulut svg { display: block; }
+  @keyframes akis { from { transform: translateX(-340px); } to { transform: translateX(calc(100vw + 340px)); } }
+
+  .icerik { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 14px 0 20px; }
+  h1 { margin: 0 0 4px; color: #fff; text-shadow: 0 2px 8px rgba(20,70,120,.55); }
+  p { margin: 0 0 18px; color: #12456b; text-align: center; padding: 0 12px; line-height: 1.4; }
+
+  /* ---------- Havada duran ada ---------- */
+  .ada { position: relative; animation: asili 5s ease-in-out infinite; }
+  @keyframes asili { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  .golgeAda { width: calc(var(--hucre) * var(--n) * .6); height: 14px; margin: 26px auto 0; border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(20,60,100,.22), transparent 70%);
+    animation: golge 5s ease-in-out infinite; }
+  @keyframes golge { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.85); opacity: .7; } }
+
+  #tarla {
+    position: relative;
+    width: calc(var(--hucre) * var(--n));
+    height: calc(var(--hucre) * var(--n));
+    border: 0; border-radius: 8px;
+    overflow: hidden;
+    background: #4f9a35;
+    box-shadow: 0 0 0 3px #2f6a22, 0 22px 28px -6px rgba(15,55,95,.5), 0 6px 10px rgba(15,55,95,.3);
+  }
+  /* Platformun yanlarındaki gölge */
+  #kenar { position: absolute; inset: 0; z-index: 8; pointer-events: none; border-radius: 8px;
+    background:
+      linear-gradient(90deg, rgba(0,35,0,.62) 0, rgba(0,35,0,.22) 7%, rgba(0,35,0,0) 18%,
+                             rgba(0,35,0,0) 82%, rgba(0,35,0,.22) 93%, rgba(0,35,0,.62) 100%),
+      linear-gradient(180deg, rgba(0,35,0,.30) 0, rgba(0,35,0,0) 8%, rgba(0,35,0,0) 92%, rgba(0,35,0,.45) 100%); }
+  #cimen { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .nesne { position: absolute; width: var(--hucre); height: var(--hucre); }
+  .nesne svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+  /* ---------- Kapı ---------- */
+  .kapi-sol, .kapi-sag { transition: transform .6s ease; transform-box: fill-box; }
+  .kapi-sol { transform-origin: left center; }
+  .kapi-sag { transform-origin: right center; }
+  .cikis.acik .kapi-sol, .cikis.acik .kapi-sag { transform: scaleX(.18); }
+
+  /* ---------- Koyun ---------- */
+  #koyun {
+    position: absolute; left: 0; top: 0;
+    width: var(--hucre); height: var(--hucre);
+    z-index: 5;
+    transition: transform .23s linear;
+  }
+  #koyun .ic {
+    width: 100%; height: 100%;
+    transition: opacity .7s ease, scale .7s ease;
+  }
+  #koyun .yon { width: 100%; height: 100%; }
+  #koyun.sola .yon { transform: scaleX(-1); }
+  #koyun svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  #koyun.kayboldu .ic { opacity: 0; scale: .35; }
+  #koyun.dogdu .ic { animation: belir .6s ease; }
+  @keyframes belir { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+
+  /* Yürüme animasyonu */
+  .bacak { transform-box: fill-box; transform-origin: 50% 0; }
+  .yuruyor .bacak { animation: bacak .46s ease-in-out infinite alternate; }
+  .yuruyor .b2, .yuruyor .b3 { animation-direction: alternate-reverse; }
+  .yuruyor .govde { animation: ziplama .23s ease-in-out infinite alternate; }
+  .yuruyor .kafa  { animation: kafa .46s ease-in-out infinite alternate; }
+  @keyframes bacak  { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+  @keyframes ziplama { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+  @keyframes kafa   { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+  .kafa { transform-box: fill-box; transform-origin: 20% 80%; }
+
+  /* ---------- Canlı çimen ---------- */
+  #otlar { position: absolute; inset: 0; pointer-events: none; }
+  .ot { position: absolute; transform-origin: 50% 100%;
+        animation: sallan var(--s, 3s) ease-in-out infinite alternate; }
+  .ot svg { display: block; width: 100%; height: 100%; }
+  @keyframes sallan { from { transform: rotate(calc(var(--a, 6deg) * -1)); } to { transform: rotate(var(--a, 6deg)); } }
+  #ruzgar { position: absolute; inset: -20%; z-index: 7; pointer-events: none;
+    background: linear-gradient(100deg, transparent 36%, rgba(255,255,170,.2) 47%, rgba(255,255,255,.12) 53%, transparent 64%);
+    animation: ruzgar 10s ease-in-out infinite alternate; }
+  @keyframes ruzgar { from { transform: translateX(-42%); } to { transform: translateX(42%); } }
+  .kelebek { position: absolute; z-index: 7; pointer-events: none; width: calc(var(--hucre) * .4); height: calc(var(--hucre) * .4); }
+  .kelebek svg { width: 100%; height: 100%; overflow: visible; }
+  .kelebek .kanat { transform-box: fill-box; transform-origin: 50% 50%; animation: kanat .16s ease-in-out infinite alternate; }
+  @keyframes kanat { from { transform: scaleX(1); } to { transform: scaleX(.3); } }
+  .kelebek.k1 { animation: ucus1 26s ease-in-out infinite; }
+  .kelebek.k2 { animation: ucus2 33s ease-in-out infinite; }
+  @keyframes ucus1 { 0% { left: 8%; top: 70%; } 18% { left: 35%; top: 40%; } 36% { left: 60%; top: 62%; } 55% { left: 82%; top: 25%; }
+                     75% { left: 50%; top: 15%; } 100% { left: 8%; top: 70%; } }
+  @keyframes ucus2 { 0% { left: 88%; top: 82%; } 22% { left: 66%; top: 48%; } 45% { left: 30%; top: 78%; } 68% { left: 14%; top: 30%; }
+                     85% { left: 55%; top: 36%; } 100% { left: 88%; top: 82%; } }
+
+  /* ---------- Lav dünyası ---------- */
+  .gokLav { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease;
+    background: linear-gradient(180deg, #1b0d1f 0%, #5a1a22 38%, #c2481f 78%, #ff9a3c 100%); }
+  body.lavTema .gokLav { opacity: 1; }
+  .gunes, .bulut { transition: filter 1.4s ease; }
+  body.lavTema .gunes { filter: hue-rotate(-38deg) saturate(1.4); }
+  body.lavTema .bulut { filter: brightness(.34) sepia(.55) hue-rotate(-18deg) saturate(1.8); }
+  body.lavTema h1 { text-shadow: 0 2px 10px rgba(60,0,0,.75); }
+  body.lavTema #mesaj { color: #fff; text-shadow: 0 1px 6px rgba(80,0,0,.85); }
+  body.lavTema .golgeAda { background: radial-gradient(ellipse, rgba(255,90,0,.4), transparent 70%); }
+  #tarla.lav { background: #2d1f1c;
+    box-shadow: 0 0 0 3px #3a1d12, 0 22px 40px -6px rgba(255,80,0,.4), 0 0 46px rgba(255,100,20,.32); }
+  #tarla.lav #ruzgar { background: linear-gradient(100deg, transparent 36%, rgba(255,150,50,.17) 47%, rgba(255,210,140,.1) 53%, transparent 64%); }
+  #tarla.lav .kelebek { display: none; }
+  .duman { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(5px); opacity: 0;
+    background: radial-gradient(circle, rgba(105,92,90,.68), rgba(60,52,52,0) 70%);
+    animation: dumanYuksel var(--s, 7s) ease-out infinite; }
+  @keyframes dumanYuksel { 0% { opacity: 0; transform: translate(0,0) scale(.5); } 15% { opacity: .8; }
+    100% { opacity: 0; transform: translate(var(--x, 10px), var(--yy, -90px)) scale(2.4); } }
+  .kor { position: absolute; width: 4px; height: 4px; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, #fff0a0, #ff7a1a 60%, transparent); box-shadow: 0 0 6px 2px rgba(255,120,30,.75);
+    animation: korUc var(--s, 4s) ease-out infinite; }
+  @keyframes korUc { 0% { opacity: 0; transform: translate(0,0); } 10% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x, 12px), -70px); } }
+  .lavTas { animation: lavAkis 4s ease-in-out infinite alternate; }
+  @keyframes lavAkis { from { transform: translateY(0); } to { transform: translateY(6px); } }
+  .lavParla { animation: parla 1.8s ease-in-out infinite alternate; }
+  @keyframes parla { from { opacity: .5; } to { opacity: 1; } }
+  .sicrama.lav::before, .sicrama.lav::after { border-color: rgba(255,170,60,.95); box-shadow: 0 0 10px rgba(255,120,0,.85); }
+  /* platformun altından ve kenarlarından yükselen duman + alttan vuran parıltı */
+  .altDuman { position: absolute; inset: -80px -50px -50px -50px; z-index: -1; pointer-events: none; display: none; }
+  body.lavTema .altDuman { display: block; }
+  .altParilti { position: absolute; left: 4%; right: 4%; bottom: -34px; height: 70px; z-index: -1; border-radius: 50%; pointer-events: none; display: none;
+    background: radial-gradient(ellipse, rgba(255,110,20,.65), rgba(255,60,0,0) 70%); filter: blur(9px); animation: parla 2s ease-in-out infinite alternate; }
+  body.lavTema .altParilti { display: block; }
+
+  /* ---------- Nehir ve köprü ---------- */
+  .nesne.su { overflow: hidden; }
+  .nesne.su svg { overflow: hidden; }
+  .onda { animation: akinti 2.6s linear infinite; }
+  @keyframes akinti { from { transform: translateX(0); } to { transform: translateX(28px); } }
+  .sicrama { position: absolute; width: var(--hucre); height: var(--hucre); z-index: 6; pointer-events: none; }
+  .sicrama::before, .sicrama::after { content: ''; position: absolute; inset: 30%; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.9); animation: halka .85s ease-out forwards; }
+  .sicrama::after { animation-delay: .18s; opacity: 0; }
+  @keyframes halka { from { inset: 30%; opacity: 1; } to { inset: -25%; opacity: 0; } }
+  .ipucu { max-width: 520px; margin: 0 12px 14px; padding: 8px 14px; border-radius: 10px; font-size: 14px; line-height: 1.4;
+    text-align: center; background: rgba(255,255,255,.82); color: #0f4a78; font-weight: 600; }
+  .ipucu:empty { display: none; }
+  #mesaj { height: 28px; margin: 6px 0 6px; font-weight: bold; font-size: 18px; color: #0f3a5c; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+  .tuslar { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; }
+  .tuslar button {
+    height: 48px; font-size: 22px; border: 0; border-radius: 8px;
+    background: #3d5a2f; color: #fff; cursor: pointer;
+  }
+  .tuslar button:hover { background: #4d7239; }
+  .alt { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+  .alt button { padding: 8px 18px; border: 0; border-radius: 8px;
+    background: #ffffffaa; color: #12456b; cursor: pointer; font-size: 15px; font-weight: 600; }
+  .alt button:hover { background: #fff; }
+  .bilgi { display: flex; gap: 8px; margin: 0 12px 16px; font-weight: 700; font-size: 14px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .bilgi span { background: rgba(255,255,255,.72); color: #12456b; padding: 5px 12px; border-radius: 999px; }
+  .mini { border: 0; border-radius: 999px; padding: 5px 13px; font-weight: 700; font-size: 14px;
+          background: #fff; color: #12456b; cursor: pointer; box-shadow: 0 2px 6px rgba(15,60,100,.18); }
+  .mini:hover { background: #fff7d1; }
+  #tarla { touch-action: none; }
+
+  /* ---------- Açılış (giriş) ekranı ---------- */
+  #giris { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #4aa9ee 0%, #9fd8fb 55%, #e3f5ff 100%); cursor: pointer; overflow: hidden;
+    transition: opacity .55s ease, transform .55s ease, visibility .55s; }
+  #giris.gizle { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(1.06); }
+  .gGunes { position: absolute; top: 7%; right: 10%; width: 96px; height: 96px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #fffbe0, #ffe46b 55%, #ffc928); box-shadow: 0 0 60px 20px rgba(255,225,100,.65);
+    animation: gNefes 4s ease-in-out infinite alternate; }
+  @keyframes gNefes { from { transform: scale(1); } to { transform: scale(1.07); } }
+  .gBulut { position: absolute; left: -260px; height: 64px; width: 200px; border-radius: 64px; background: #fff; opacity: .92;
+    box-shadow: 40px -22px 0 -4px #fff, 92px -10px 0 -10px #fff, -20px 6px 0 -14px #fff; animation: gAkis linear infinite; }
+  @keyframes gAkis { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 560px)); } }
+  .gTepe { position: absolute; left: -10%; right: -10%; bottom: -80px; height: 36%; border-radius: 50% 50% 0 0 / 70% 70% 0 0;
+    background: radial-gradient(ellipse at 50% 0, #7fd04f, #4fae35 55%, #36902b); box-shadow: 0 -6px 0 #8fdc5e inset; }
+  .gTepe.arka { bottom: -40px; height: 40%; left: -30%; right: 30%; background: radial-gradient(ellipse at 50% 0, #9be16a, #62bd44); opacity: .9; }
+  .gKoyunKap { position: relative; width: min(44vw, 215px); aspect-ratio: 1; margin-top: 0; z-index: 3; }
+  .gKoyun { width: 100%; height: 100%; display: block; overflow: visible; animation: gZipla 1.7s ease-in-out infinite; transform-origin: 50% 92%; }
+  @keyframes gZipla { 0%, 100% { transform: translateY(0) scale(1.02, .97); } 45% { transform: translateY(-14px) scale(.98, 1.03); } 60% { transform: translateY(-14px) scale(.98, 1.03); } }
+  .gGolge { position: absolute; left: 20%; right: 20%; bottom: 2%; height: 8%; border-radius: 50%; background: rgba(20,70,20,.28); animation: gGolge 1.7s ease-in-out infinite; }
+  @keyframes gGolge { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .65; } }
+  .gGoz { transform-box: fill-box; transform-origin: 50% 50%; animation: gGoz 4.2s infinite; }
+  @keyframes gGoz { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
+  .gKulakS, .gKulakD { transform-box: fill-box; transform-origin: 90% 80%; animation: gKulak 2.6s ease-in-out infinite alternate; }
+  .gKulakD { transform-origin: 10% 80%; animation-delay: -1.3s; }
+  @keyframes gKulak { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+  .gKalp { position: absolute; font-size: 22px; opacity: 0; pointer-events: none; animation: gKalp 3.2s ease-out infinite; }
+  @keyframes gKalp { 0% { opacity: 0; transform: translateY(10px) scale(.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70px) scale(1.2) rotate(12deg); } }
+  .gBaslik { position: relative; z-index: 2; margin: 0 12px 4px; text-align: center; font-size: clamp(52px, 15vw, 84px); font-weight: 900; color: #fff; line-height: 1;
+    text-shadow: 0 4px 0 #2a7fc4, 0 8px 0 rgba(20,90,150,.35), 0 14px 22px rgba(10,60,110,.4); letter-spacing: 1px; animation: gBaslik 3s ease-in-out infinite alternate; }
+  @keyframes gBaslik { from { transform: rotate(-1.4deg) translateY(0); } to { transform: rotate(1.4deg) translateY(-4px); } }
+  .gSal { transform-box: fill-box; transform-origin: 0% 40%; animation: gSal .8s ease-in-out infinite alternate; }
+  @keyframes gSal { from { transform: rotate(-7deg) skewY(-3deg); } to { transform: rotate(9deg) skewY(4deg); } }
+  .gRuzgar { animation: gRuzgar 1.1s linear infinite; opacity: 0; }
+  @keyframes gRuzgar { 0% { opacity: 0; transform: translateX(14px); } 30% { opacity: .85; } 100% { opacity: 0; transform: translateX(-16px); } }
+  .gHarita { position: relative; z-index: 2; width: min(82vw, 320px); margin: -12px 0 8px; transform: rotate(-1.5deg); filter: drop-shadow(0 8px 10px rgba(70,45,10,.38)); }
+  .gHarita svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .gYol { stroke-dasharray: 5 6; animation: gYol 1s linear infinite; }
+  @keyframes gYol { to { stroke-dashoffset: -22; } }
+  .gHalka { transform-box: fill-box; transform-origin: 50% 50%; animation: gHalka 1.5s ease-out infinite; }
+  @keyframes gHalka { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+  .gX { transform-box: fill-box; transform-origin: 50% 50%; animation: gXn 1s ease-in-out infinite alternate; }
+  @keyframes gXn { from { transform: scale(1); } to { transform: scale(1.18); } }
+  .gAlt { position: relative; z-index: 2; margin: 0 12px 14px; color: #1c5a86; font-weight: 700; font-size: 17px; text-align: center; }
+  .gBtn { position: relative; z-index: 2; border: 0; border-radius: 999px; padding: 14px 44px; font-size: 21px; font-weight: 800; cursor: pointer;
+    color: #3a2a00; background: linear-gradient(180deg, #ffe066, #f5a800); box-shadow: 0 5px 0 #b57e00, 0 12px 22px rgba(120,80,0,.3); animation: gNabiz 1.4s ease-in-out infinite; }
+  @keyframes gNabiz { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  .gIpucu { position: relative; z-index: 2; margin-top: 12px; font-size: 13px; color: #2a6a96; opacity: .85; }
+
+  /* ---------- Arayüz: menü, bölümler, nasıl oynanır, sonuç ---------- */
+  .ekran { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
+    background: rgba(40,110,170,.30); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); padding: 16px; box-sizing: border-box; }
+  .ekran.acik { display: flex; animation: ekranGir .28s ease; }
+  @keyframes ekranGir { from { opacity: 0; } to { opacity: 1; } }
+  .kart { background: rgba(255,255,255,.95); color: #12456b; border-radius: 22px; padding: 24px 26px;
+    width: 100%; max-width: 380px; max-height: 92vh; overflow-y: auto; box-sizing: border-box; text-align: center;
+    box-shadow: 0 20px 50px rgba(10,50,90,.35); animation: kartGir .35s cubic-bezier(.2,1.2,.4,1); }
+  .kart.genis { max-width: 470px; }
+  @keyframes kartGir { from { transform: translateY(18px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .kart h2 { margin: 6px 0 4px; font-size: 26px; }
+  .kart p { color: #3c6a8c; margin: 0 0 14px; }
+  .btn { display: block; width: 100%; padding: 13px 16px; margin: 9px 0 0; border: 0; border-radius: 14px; cursor: pointer;
+    font-size: 17px; font-weight: 700; color: #fff; background: linear-gradient(180deg, #5cbf45, #348a2c);
+    box-shadow: 0 4px 0 #26681f, 0 8px 14px rgba(20,80,30,.25); transition: transform .08s, filter .15s; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #26681f; }
+  .btn.ikincil { color: #12456b; background: linear-gradient(180deg, #ffffff, #dcecf8);
+    box-shadow: 0 4px 0 #a9c3d8, 0 8px 14px rgba(20,70,110,.15); }
+  .btn.sari { color: #3a2a00; background: linear-gradient(180deg, #ffd44d, #f2a900); box-shadow: 0 4px 0 #b57e00, 0 8px 14px rgba(120,80,0,.25); }
+  .menuKoyun { width: 120px; height: 120px; margin: -6px auto 0; }
+  .menuKoyun svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  .baslikSatir { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; margin-bottom: 8px; }
+  .baslikSatir h2 { margin: 0; }
+  .geri { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #e4f0fa; color: #12456b; font-size: 20px; cursor: pointer; font-weight: 700; }
+  .geri:hover { background: #cfe5f6; }
+  .grupBaslik { text-align: left; font-weight: 800; margin: 14px 0 8px; font-size: 14px; color: #2a6a96; }
+  .izgara { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .bl { border: 0; border-radius: 12px; padding: 7px 0 5px; cursor: pointer; background: linear-gradient(180deg, #ffffff, #d9ebf8);
+    color: #12456b; box-shadow: 0 3px 0 #a9c3d8; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .bl b { font-size: 18px; line-height: 1.15; }
+  .bl small { font-size: 10px; color: #e0a200; letter-spacing: 1px; line-height: 1.2; }
+  .bl:hover:not(:disabled) { filter: brightness(1.06); }
+  .bl.simdi { outline: 3px solid #5cbf45; }
+  .bl.kilit { background: #e3e8ec; color: #8a98a5; box-shadow: 0 3px 0 #c3ccd3; cursor: not-allowed; }
+  .bl.kilit small { color: #8a98a5; }
+  .kucuk { margin-top: 16px; border: 0; background: none; color: #2a6a96; font-weight: 700; cursor: pointer; text-decoration: underline; font-size: 13px; }
+  .kurallar { list-style: none; padding: 0; margin: 6px 0 4px; text-align: left; }
+  .kurallar li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #e3eef6; line-height: 1.4; font-size: 15px; }
+  .kurallar li:last-child { border-bottom: 0; }
+  .kurallar .ik { font-size: 24px; width: 34px; text-align: center; flex: none; }
+  .yildizlar { display: flex; justify-content: center; gap: 6px; margin: 4px 0 8px; }
+  .yildiz { font-size: 54px; line-height: 1; color: #cdd8e2; transform: scale(.6); transition: color .2s; }
+  .yildiz.dolu { color: #f6b800; text-shadow: 0 3px 10px rgba(246,184,0,.55); animation: yildizPop .5s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes yildizPop { from { transform: scale(.2) rotate(-40deg); } to { transform: scale(1) rotate(0); } }
+</style>
+</head>
+<body>
+  <div class="gok" id="gok">
+    <div class="gokLav"></div>
+    <div class="gunes"><div class="isik"></div><div class="isinlar"></div><div class="disk"></div></div>
+  </div>
+
+  <div class="icerik">
+    <h1>🐑 Kaçış</h1>
+
+    <div class="bilgi">
+      <button class="mini" id="menuBtn" title="Menü (Esc)">☰ Menü</button>
+      <span id="bBolum"></span><span id="bHamle"></span><span id="bEnAz"></span>
+      <button class="mini" id="sesBtn" title="Sesi aç/kapat">🔊</button>
+    </div>
+
+    <div class="ipucu" id="ipucu"></div>
+
+    <div class="ada">
+      <div class="altParilti"></div><div class="altDuman" id="altDuman"></div>
+      <div id="tarla"><canvas id="cimen"></canvas><div id="otlar"></div><div id="ruzgar"></div><div id="kenar"></div></div>
+    </div>
+    <div class="golgeAda"></div>
+
+    <div id="mesaj"></div>
+
+    <div class="tuslar">
+      <span></span><button data-yon="yukari">▲</button><span></span>
+      <button data-yon="sol">◀</button><button data-yon="asagi">▼</button><button data-yon="sag">▶</button>
+    </div>
+    <div class="alt">
+      <button id="yeniden">↺ Baştan başla</button>
+    </div>
+  </div>
+  <div class="gok on" id="onGok"></div>
+
+  <!-- ===== Açılış ekranı: tatlı gülen koyun ===== -->
+  <div id="giris" role="button" aria-label="Kaçış oyununa başla">
+    <div class="gGunes"></div>
+    <div class="gBulut" style="top:9%;animation-duration:60s;animation-delay:-18s"></div>
+    <div class="gBulut" style="top:24%;transform:scale(.7);animation-duration:80s;animation-delay:-50s;opacity:.8"></div>
+    <div class="gBulut" style="top:15%;animation-duration:95s;animation-delay:-70s;opacity:.7"></div>
+    <div class="gTepe arka"></div><div class="gTepe"></div>
+
+    <div class="gBaslik">Kaçış</div>
+
+    <div class="gKoyunKap">
+      <div class="gGolge"></div>
+      <span class="gKalp" style="left:4%;top:16%;animation-delay:0s">💗</span>
+      <span class="gKalp" style="right:-2%;top:26%;animation-delay:1.1s">✨</span>
+      <span class="gKalp" style="left:22%;top:0%;animation-delay:2.1s;font-size:16px">✨</span>
+      <svg class="gKoyun" viewBox="0 0 200 200">
+        <!-- koşma çizgileri -->
+        <g stroke="#fff" stroke-width="4" stroke-linecap="round">
+          <line class="gRuzgar" x1="14" y1="96" x2="36" y2="96"/><line class="gRuzgar" style="animation-delay:-.4s" x1="6" y1="120" x2="30" y2="120"/>
+          <line class="gRuzgar" style="animation-delay:-.75s" x1="16" y1="144" x2="36" y2="144"/></g>
+        <!-- bacaklar -->
+        <rect x="70" y="150" width="15" height="32" rx="7" fill="#4a3b36"/><rect x="115" y="150" width="15" height="32" rx="7" fill="#4a3b36"/>
+        <ellipse cx="77.5" cy="182" rx="10" ry="5" fill="#2f2420"/><ellipse cx="122.5" cy="182" rx="10" ry="5" fill="#2f2420"/>
+        <!-- yün gövde -->
+        <g fill="#e7dcc4"><circle cx="100" cy="117" r="54"/><circle cx="55" cy="112" r="31"/><circle cx="145" cy="112" r="31"/>
+          <circle cx="68" cy="148" r="28"/><circle cx="132" cy="148" r="28"/><circle cx="100" cy="152" r="31"/></g>
+        <g fill="#fffaf0"><circle cx="100" cy="113" r="54"/><circle cx="55" cy="108" r="31"/><circle cx="145" cy="108" r="31"/>
+          <circle cx="68" cy="144" r="28"/><circle cx="132" cy="144" r="28"/><circle cx="100" cy="148" r="31"/></g>
+        <!-- kırmızı kaçış atkısı (rüzgârda dalgalanır) -->
+        <g class="gSal"><path d="M128 146 Q152 138 176 150 Q164 152 156 160 Q168 164 176 176 Q150 170 126 160 Z" fill="#c92a37"/>
+          <path d="M146 144 L150 162 M160 147 L163 166" stroke="#fff" stroke-width="3" opacity=".75"/></g>
+        <path d="M58 136 Q100 160 142 136 L145 154 Q100 180 55 154 Z" fill="#e63946"/>
+        <path d="M70 142 L72 160 M88 148 L89 168 M106 150 L106 170 M124 146 L123 166" stroke="#fff" stroke-width="3.2" opacity=".8" stroke-linecap="round"/>
+        <path d="M58 136 Q100 160 142 136" fill="none" stroke="#b81f2c" stroke-width="2"/>
+        <circle cx="101" cy="160" r="8" fill="#c92a37"/><path d="M96 158 Q101 164 106 158" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>
+        <!-- kulaklar -->
+        <g class="gKulakS"><ellipse cx="56" cy="96" rx="19" ry="10" transform="rotate(-22 56 96)" fill="#5a463f"/><ellipse cx="57" cy="97" rx="11" ry="5" transform="rotate(-22 57 97)" fill="#f4a9b8"/></g>
+        <g class="gKulakD"><ellipse cx="144" cy="96" rx="19" ry="10" transform="rotate(22 144 96)" fill="#5a463f"/><ellipse cx="143" cy="97" rx="11" ry="5" transform="rotate(22 143 97)" fill="#f4a9b8"/></g>
+        <!-- yüz -->
+        <ellipse cx="100" cy="104" rx="40" ry="37" fill="#5a463f"/>
+        <ellipse cx="100" cy="98" rx="36" ry="30" fill="#6a544b" opacity=".55"/>
+        <!-- kâkül ve kıvırcık tutam (koyunun imzası) -->
+        <g fill="#fffaf0"><circle cx="82" cy="70" r="13"/><circle cx="100" cy="64" r="15"/><circle cx="118" cy="70" r="13"/><circle cx="92" cy="72" r="12"/><circle cx="109" cy="72" r="12"/></g>
+        <path d="M101 66 q-9 1 -9 -8 q0 -11 11 -11 q13 0 13 13 q0 4 -4 6" fill="none" stroke="#e7dcc4" stroke-width="3.4" stroke-linecap="round"/>
+        <!-- kaşlar: biri yukarıda, kurnaz ifade -->
+        <path d="M75 88 Q85 82 95 87" fill="none" stroke="#fff2d6" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M105 83 Q116 77 126 85" fill="none" stroke="#fff2d6" stroke-width="3.6" stroke-linecap="round"/>
+        <!-- gözler (yana, çıkışa doğru bakıyor) -->
+        <g class="gGoz"><ellipse cx="85" cy="101" rx="9" ry="10.5" fill="#fff"/><circle cx="88" cy="101" r="6" fill="#1b1311"/><circle cx="90.4" cy="98" r="2.4" fill="#fff"/><circle cx="86" cy="104" r="1.1" fill="#fff"/></g>
+        <g class="gGoz"><ellipse cx="115" cy="101" rx="9" ry="10.5" fill="#fff"/><circle cx="118" cy="101" r="6" fill="#1b1311"/><circle cx="120.4" cy="98" r="2.4" fill="#fff"/><circle cx="116" cy="104" r="1.1" fill="#fff"/></g>
+        <!-- yanaklar, burun, muzip gülümseme -->
+        <ellipse cx="72" cy="117" rx="8" ry="5.5" fill="#ff8fa6" opacity=".6"/><ellipse cx="128" cy="117" rx="8" ry="5.5" fill="#ff8fa6" opacity=".6"/>
+        <ellipse cx="100" cy="112" rx="5" ry="3.2" fill="#8a6c60"/>
+        <path d="M86 119 Q100 140 116 117 Q100 124 86 119 Z" fill="#2a1612" stroke="#2a1612" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M93 129 Q101 136 109 128 Q101 132 93 129 Z" fill="#ff8fa6"/>
+        <path d="M118 116 q5 -1 7 3" fill="none" stroke="#2a1612" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- altında: çıkışı gösteren hazine haritası -->
+    <div class="gHarita">
+      <svg viewBox="0 0 320 140">
+        <defs><linearGradient id="kagit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7e6b8"/><stop offset="1" stop-color="#e3c78b"/></linearGradient></defs>
+        <!-- parşömen -->
+        <path d="M14 14 Q40 6 70 12 T130 12 T190 12 T250 12 T306 14 L308 126 Q280 134 250 128 T190 128 T130 128 T70 128 T12 126 Z" fill="url(#kagit)" stroke="#a97f3f" stroke-width="2.2"/>
+        <ellipse cx="14" cy="70" rx="10" ry="58" fill="#d6b06a" stroke="#a97f3f" stroke-width="2"/><ellipse cx="14" cy="70" rx="4" ry="52" fill="#c19652" opacity=".6"/>
+        <ellipse cx="306" cy="70" rx="10" ry="58" fill="#d6b06a" stroke="#a97f3f" stroke-width="2"/><ellipse cx="306" cy="70" rx="4" ry="52" fill="#c19652" opacity=".6"/>
+        <!-- ızgara -->
+        <g stroke="#b88f4d" stroke-width=".8" opacity=".35"><path d="M40 20V120M80 20V120M120 20V120M160 20V120M200 20V120M240 20V120M280 20V120M28 45H292M28 70H292M28 95H292"/></g>
+        <!-- nehir ve köprü -->
+        <path d="M168 16 Q158 40 170 62 T166 124" fill="none" stroke="#5fb2e6" stroke-width="13" stroke-linecap="round" opacity=".9"/>
+        <path d="M168 16 Q158 40 170 62 T166 124" fill="none" stroke="#bfe6fb" stroke-width="2" stroke-dasharray="4 7" stroke-linecap="round"/>
+        <rect x="155" y="78" width="28" height="12" rx="2" fill="#a8733a" stroke="#5f3d18" stroke-width="1.4"/><path d="M160 78V90M166 78V90M172 78V90M178 78V90" stroke="#5f3d18" stroke-width="1"/>
+        <!-- saman balyaları -->
+        <g fill="#e2bd52" stroke="#8d6820" stroke-width="1.3"><rect x="64" y="40" width="17" height="14" rx="3"/><rect x="108" y="92" width="17" height="14" rx="3"/><rect x="226" y="86" width="17" height="14" rx="3"/><rect x="204" y="36" width="17" height="14" rx="3"/></g>
+        <!-- başlangıç -->
+        <circle cx="44" cy="104" r="11" fill="#fffaf0" stroke="#5a463f" stroke-width="2"/><circle cx="48" cy="104" r="5.5" fill="#5a463f"/>
+        <!-- güzergâh -->
+        <path class="gYol" d="M50 98 Q92 96 96 70 T140 84 Q170 84 200 70 T250 56 T272 40" fill="none" stroke="#c9352f" stroke-width="3.2" stroke-linecap="round"/>
+        <!-- çıkış kapısı + X -->
+        <g transform="translate(262 18)"><rect x="0" y="0" width="22" height="26" rx="3" fill="#3b2a14" stroke="#f2b705" stroke-width="2.4"/><path d="M11 0 V26 M0 13 H22" stroke="#a8743a" stroke-width="1.6"/></g>
+        <circle class="gHalka" cx="273" cy="31" r="17" fill="none" stroke="#e63946" stroke-width="3"/>
+        <g class="gX" stroke="#e63946" stroke-width="4.5" stroke-linecap="round"><path d="M296 52L282 66M282 52L296 66"/></g>
+        <text x="256" y="84" font-size="12" font-weight="900" fill="#7a3a12" font-family="system-ui,sans-serif" letter-spacing="1">ÇIKIŞ</text>
+        <text x="28" y="124" font-size="10" font-weight="800" fill="#7a3a12" font-family="system-ui,sans-serif">BAŞLA</text>
+        <!-- pusula -->
+        <g transform="translate(52 36)" fill="#7a3a12"><circle r="9" fill="none" stroke="#7a3a12" stroke-width="1.5"/><path d="M0 -8 L3 0 L0 8 L-3 0 Z" fill="#c9352f"/><text y="-12" x="-3" font-size="7" font-weight="900" font-family="system-ui,sans-serif">K</text></g>
+      </svg>
+    </div>
+
+    <div class="gAlt">Koyunun çıkışa kaçmasına yardım et!</div>
+    <button class="gBtn" id="girisBtn">▶ Başla</button>
+    <div class="gIpucu">Ekrana dokunarak ya da bir tuşa basarak da başlayabilirsin</div>
+  </div>
+
+  <!-- ===== Arayüz ekranları ===== -->
+  <div class="ekran" id="menu"><div class="kart">
+    <div class="menuKoyun yuruyor" id="menuKoyun"></div>
+    <h2>Kaçış</h2>
+    <p>Koyunu çıkış kapısına ulaştır!</p>
+    <button class="btn" id="oynaBtn">▶ Oyna</button>
+    <button class="btn ikincil" id="bolumlerBtn">🗺️ Bölümler</button>
+    <button class="btn ikincil" id="nasilBtn">❓ Nasıl oynanır?</button>
+    <button class="btn ikincil" id="menuSesBtn">🔊 Ses: açık</button>
+    <button class="btn sari" id="yukleBtn" style="display:none">📲 Uygulamayı yükle</button>
+  </div></div>
+
+  <div class="ekran" id="bolumler"><div class="kart genis">
+    <div class="baslikSatir"><button class="geri" data-geri title="Geri">←</button><h2>Bölümler</h2><span></span></div>
+    <div id="izgaraKap"></div>
+    <button class="kucuk" id="hepsiBtn">🔓 Tüm bölümleri aç</button>
+  </div></div>
+
+  <div class="ekran" id="nasil"><div class="kart">
+    <h2>Nasıl oynanır?</h2>
+    <ul class="kurallar">
+      <li><span class="ik">⬆️</span><span><b>Yön ver:</b> ok tuşlarını kullan ya da ekranda parmağını kaydır. Koyun bir engele çarpana kadar yürür.</span></li>
+      <li><span class="ik">🌾</span><span><b>Saman balyası</b> koyunu durdurur. Lav dünyasında balyaların yerini <b>taş kayalar</b> alır.</span></li>
+      <li><span class="ik">😵</span><span>Çimenin <b>dışına çıkarsan</b> başlangıca dönersin.</span></li>
+      <li><span class="ik">🌊</span><span><b>Nehre düşersen</b> başa dönersin. Karşıya sadece <b>köprüden</b>, köprünün yönünde geçebilirsin.</span></li>
+      <li><span class="ik">🌋</span><span><b>Lav</b> suyla aynı kuralda: lava düşersen başa dönersin. Son dünyada haritadan <b>iki lav akıntısı</b> geçiyor, ikisini de köprüden geçmelisin.</span></li>
+      <li><span class="ik">🚪</span><span>Çıkış kapısına ulaşınca bölümü kazanırsın.</span></li>
+      <li><span class="ik">⭐</span><span>Ne kadar az hamle yaparsan o kadar çok yıldız kazanırsın. 3 yıldız için "en az" sayısına ulaş.</span></li>
+    </ul>
+    <button class="btn" data-geri>Anladım</button>
+  </div></div>
+
+  <div class="ekran" id="sonuc"><div class="kart">
+    <h2 id="sonucBaslik"></h2>
+    <div class="yildizlar" id="yildizlar"></div>
+    <p id="sonucYazi"></p>
+    <button class="btn sari" id="sonrakiBtn">Sonraki bölüm ▶</button>
+    <button class="btn ikincil" id="tekrarBtn">↺ Tekrar oyna</button>
+    <button class="btn ikincil" id="sonucBolumlerBtn">🗺️ Bölümler</button>
+  </div></div>
+
+<script>
+  let N = 8;                           // harita boyutu bölümden bölüme büyür
+  let BASLANGIC = [7, 0];              // [satır, sütun] her zaman sol alt köşe
+  // Her bölüm bir çözücü programla üretildi ve test edildi: hepsi çözülebilir.
+  // dunya: 0 çayır, 1 nehir (ortadan geçer), 2 lav (iki akıntı). Her bölümde 2-3 oyalayıcı balya da var.
+  // "enaz" = en kısa çözümün hamle sayısı.
+  const BOLUMLER = [
+    { dunya: 0, n: 6, enaz: 4, cikis: [1,1], saman: [[2,4],[3,0],[4,0],[5,5]] },
+    { dunya: 0, n: 6, enaz: 5, cikis: [4,2], saman: [[1,3],[2,0],[2,1],[3,4],[4,3],[5,4]] },
+    { dunya: 0, n: 7, enaz: 6, cikis: [4,4], saman: [[0,4],[1,3],[2,5],[3,2],[5,0],[6,6]] },
+    { dunya: 0, n: 7, enaz: 8, cikis: [4,5], saman: [[1,2],[2,4],[3,5],[4,0],[4,3],[4,6],[5,3],[5,4],[6,5]] },
+    { dunya: 0, n: 8, enaz: 10, cikis: [1,3], saman: [[0,2],[1,4],[2,0],[2,6],[3,1],[4,0],[4,5],[5,2],[5,3]] },
+    { dunya: 0, n: 8, enaz: 12, cikis: [2,0], saman: [[1,1],[1,4],[2,2],[2,3],[2,6],[3,2],[4,5],[5,0],[5,7],[6,3]] },
+    { dunya: 0, n: 9, enaz: 14, cikis: [2,7], saman: [[0,5],[1,1],[1,6],[2,0],[3,7],[4,2],[5,1],[5,8],[6,0],[6,6],[7,3],[8,5]] },
+    { dunya: 0, n: 9, enaz: 16, cikis: [8,6], saman: [[0,4],[0,7],[1,1],[1,5],[2,8],[3,2],[3,8],[4,5],[4,6],[5,7],[6,1],[6,3],[7,3],[8,2],[8,4]] },
+    { dunya: 1, n: 9, enaz: 10, cikis: [1,7], saman: [[0,6],[1,8],[2,5],[3,0],[3,7],[4,2],[4,8],[5,6],[7,3],[8,1]], su: [[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[8,4]], kopru: [[5,4,"h"]], ipucu: "🌊 Yeni dünya: NEHİR! Nehir haritanın tam ortasından geçiyor. Önce köprüyü bulup karşıya geç, sonra çıkışa git. Suya düşersen başa dönersin; köprüden sadece köprünün yönünde geçilir, yan korkuluklar yandan girmeyi engeller." },
+    { dunya: 1, n: 9, enaz: 12, cikis: [1,0], saman: [[0,2],[0,4],[1,3],[1,6],[2,1],[2,6],[3,5],[5,6],[6,0],[6,7],[7,7]], su: [[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6],[4,7],[4,8]], kopru: [[4,1,"v"]] },
+    { dunya: 1, n: 9, enaz: 14, cikis: [7,7], saman: [[0,2],[0,5],[1,1],[1,7],[2,3],[2,8],[3,0],[3,6],[4,2],[4,6],[5,5],[6,7],[8,6]], su: [[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[8,4]], kopru: [[3,4,"h"]] },
+    { dunya: 1, n: 11, enaz: 16, cikis: [4,5], saman: [[0,7],[1,2],[1,6],[1,9],[2,4],[3,8],[4,3],[6,4],[7,0],[7,7],[8,3],[8,5],[9,0],[9,1],[9,3],[10,6]], su: [[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7],[5,8],[5,9],[5,10]], kopru: [[5,2,"v"]] },
+    { dunya: 1, n: 11, enaz: 18, cikis: [0,9], saman: [[1,8],[2,6],[3,1],[3,10],[4,0],[4,3],[4,7],[4,9],[5,3],[5,9],[6,10],[7,4],[8,2],[8,6],[9,0],[9,9],[10,3]], su: [[0,5],[1,5],[2,5],[3,5],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5]], kopru: [[6,5,"h"]] },
+    { dunya: 1, n: 11, enaz: 20, cikis: [2,10], saman: [[0,8],[1,5],[1,10],[2,0],[2,7],[3,4],[3,9],[4,6],[6,2],[6,5],[7,1],[7,6],[8,0],[8,3],[9,2],[9,7],[10,1],[10,5]], su: [[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7],[5,8],[5,9],[5,10]], kopru: [[5,3,"v"],[5,4,"v"]] },
+    { dunya: 1, n: 13, enaz: 22, cikis: [6,12], saman: [[0,11],[1,3],[2,1],[3,10],[4,12],[5,0],[5,5],[6,2],[6,8],[7,4],[7,11],[8,2],[8,12],[9,7],[10,7],[10,11],[11,5],[11,11],[12,1]], su: [[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[12,6]], kopru: [[6,6,"h"]] },
+    { dunya: 1, n: 13, enaz: 24, cikis: [2,12], saman: [[0,2],[0,8],[1,5],[1,11],[2,1],[2,9],[3,3],[3,8],[3,12],[4,4],[4,8],[5,7],[5,10],[7,2],[8,0],[8,5],[9,1],[9,4],[10,0],[10,1],[11,5]], su: [[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7],[6,8],[6,9],[6,10],[6,11],[6,12]], kopru: [[6,1,"v"]] },
+    { dunya: 1, n: 13, enaz: 26, cikis: [4,12], saman: [[0,9],[1,1],[1,7],[2,3],[3,0],[3,11],[4,10],[5,2],[5,9],[5,12],[6,4],[6,11],[7,2],[7,12],[8,5],[8,8],[9,0],[9,3],[9,11],[10,4],[11,1],[11,4],[12,1],[12,2],[12,3]], su: [[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[11,6],[12,6]], kopru: [[3,6,"h"],[4,6,"h"]] },
+    { dunya: 1, n: 15, enaz: 28, cikis: [0,9], saman: [[0,6],[1,4],[2,1],[2,10],[3,13],[4,3],[4,9],[5,5],[6,4],[6,12],[8,8],[9,4],[9,14],[10,2],[10,9],[11,8],[11,11],[12,3],[13,1],[13,6],[13,10],[14,4],[14,7]], su: [[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[7,14]], kopru: [[7,13,"v"]] },
+    { dunya: 1, n: 15, enaz: 30, cikis: [4,11], saman: [[1,1],[2,3],[2,10],[3,13],[5,5],[5,11],[5,14],[6,2],[6,3],[6,9],[6,12],[6,13],[7,2],[7,6],[7,14],[8,0],[8,5],[8,8],[8,10],[9,2],[9,12],[10,4],[10,11],[11,9],[11,13],[13,10],[14,12]], su: [[0,7],[1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7]], kopru: [[6,7,"h"],[12,7,"h"]] },
+    { dunya: 1, n: 15, enaz: 32, cikis: [0,13], saman: [[0,1],[0,6],[0,9],[1,5],[1,10],[2,0],[3,7],[3,11],[4,4],[4,8],[4,9],[4,14],[5,3],[5,12],[6,8],[6,10],[8,11],[9,2],[9,9],[10,4],[11,1],[11,9],[12,5],[12,6],[12,12],[13,0],[14,10]], su: [[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[7,14]], kopru: [[7,3,"v"],[7,12,"v"]] },
+    { dunya: 2, n: 11, enaz: 20, cikis: [3,6], saman: [[0,7],[0,8],[1,10],[2,6],[3,9],[4,7],[6,0],[6,3],[6,6],[7,2],[7,7],[8,4],[8,10],[9,3],[9,8],[9,9],[10,1],[10,6]], su: [[0,5],[1,5],[2,5],[3,5],[4,5],[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7],[5,8],[5,9],[5,10],[6,5],[7,5],[8,5],[9,5],[10,5]], kopru: [[5,9,"v"],[7,5,"h"]], ipucu: "🌋 Son dünya: LAV! Haritadan iki lav akıntısı geçiyor, ikisini de taş köprülerden geçmelisin. Lava düşersen başa dönersin. Zemin volkanik, her şey daha zor!" },
+    { dunya: 2, n: 13, enaz: 24, cikis: [12,11], saman: [[0,1],[0,5],[1,11],[2,9],[3,2],[3,12],[4,0],[5,11],[6,6],[6,11],[7,1],[7,6],[7,12],[8,3],[8,10],[9,2],[9,7],[9,9],[10,0],[10,5],[10,11],[11,12],[12,3],[12,10]], su: [[0,4],[0,8],[1,4],[1,8],[2,4],[2,8],[3,4],[3,8],[4,4],[4,8],[5,4],[5,8],[6,4],[6,8],[7,4],[7,8],[8,4],[8,8],[9,4],[9,8],[10,4],[10,8],[11,4],[11,8],[12,4],[12,8]], kopru: [[6,4,"h"],[8,8,"h"]] },
+    { dunya: 2, n: 13, enaz: 25, cikis: [0,8], saman: [[0,4],[0,10],[1,3],[1,7],[2,2],[2,5],[2,11],[3,2],[3,6],[3,10],[5,2],[6,6],[6,11],[7,1],[9,0],[9,4],[9,10],[10,2],[10,9],[10,12],[11,5],[11,11],[12,1],[12,8],[12,10]], su: [[4,0],[4,1],[4,2],[4,3],[4,4],[4,5],[4,6],[4,7],[4,8],[4,9],[4,10],[4,11],[4,12],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],[8,9],[8,10],[8,11],[8,12]], kopru: [[4,5,"v"],[8,11,"v"]] },
+    { dunya: 2, n: 13, enaz: 27, cikis: [0,9], saman: [[0,2],[0,10],[1,5],[1,7],[1,8],[1,11],[2,0],[2,9],[3,0],[3,4],[3,12],[4,1],[4,8],[4,11],[5,3],[7,4],[8,2],[9,5],[10,0],[11,3],[12,1]], su: [[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7],[6,8],[6,9],[6,10],[6,11],[6,12],[7,6],[8,6],[9,6],[10,6],[11,6],[12,6]], kopru: [[4,6,"h"],[6,1,"v"]] },
+    { dunya: 2, n: 13, enaz: 28, cikis: [0,9], saman: [[0,10],[1,7],[2,7],[2,12],[3,8],[4,11],[5,7],[5,12],[7,1],[7,2],[8,3],[8,7],[9,4],[9,10],[10,2],[10,5],[10,12],[11,0],[11,3],[11,8],[11,11],[12,3],[12,4],[12,9]], su: [[0,6],[1,6],[2,6],[3,6],[4,6],[5,6],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7],[6,8],[6,9],[6,10],[6,11],[6,12],[7,6],[8,6],[9,6],[10,6],[11,6],[12,6]], kopru: [[6,7,"v"],[6,11,"v"],[7,6,"h"],[11,6,"h"]] },
+    { dunya: 2, n: 15, enaz: 34, cikis: [0,2], saman: [[0,1],[0,5],[0,11],[1,3],[1,8],[1,9],[1,13],[2,0],[2,4],[2,12],[3,2],[3,8],[3,13],[4,7],[4,10],[6,11],[7,7],[7,14],[8,12],[10,4],[10,8],[11,2],[11,6],[12,5],[12,10],[13,7],[13,11],[14,3],[14,9]], su: [[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7],[5,8],[5,9],[5,10],[5,11],[5,12],[5,13],[5,14],[9,0],[9,1],[9,2],[9,3],[9,4],[9,5],[9,6],[9,7],[9,8],[9,9],[9,10],[9,11],[9,12],[9,13],[9,14]], kopru: [[5,13,"v"],[9,7,"v"]] },
+    { dunya: 2, n: 15, enaz: 35, cikis: [0,11], saman: [[0,10],[0,13],[1,9],[1,14],[2,12],[3,8],[3,11],[3,14],[4,10],[4,13],[5,10],[6,14],[8,1],[8,4],[9,3],[9,9],[9,11],[10,5],[10,9],[10,12],[11,2],[11,10],[11,13],[12,0],[12,8],[12,11],[13,3],[13,8],[13,14],[14,9]], su: [[0,7],[1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[7,14],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7]], kopru: [[7,10,"v"],[9,7,"h"]] },
+    { dunya: 2, n: 15, enaz: 36, cikis: [3,14], saman: [[0,6],[0,11],[1,14],[2,2],[3,1],[3,12],[4,3],[4,10],[4,13],[5,7],[5,11],[6,4],[6,14],[7,2],[7,3],[7,8],[7,12],[8,4],[8,6],[8,10],[8,13],[9,11],[10,0],[10,11],[11,3],[11,7],[11,12],[12,10],[12,14],[13,10],[13,13],[14,11]], su: [[0,5],[0,9],[1,5],[1,9],[2,5],[2,9],[3,5],[3,9],[4,5],[4,9],[5,5],[5,9],[6,5],[6,9],[7,5],[7,9],[8,5],[8,9],[9,5],[9,9],[10,5],[10,9],[11,5],[11,9],[12,5],[12,9],[13,5],[13,9],[14,5],[14,9]], kopru: [[5,5,"h"],[10,9,"h"]] },
+    { dunya: 2, n: 15, enaz: 36, cikis: [5,14], saman: [[0,9],[1,11],[2,8],[3,13],[4,10],[4,14],[5,9],[5,12],[6,9],[6,13],[8,5],[8,13],[9,1],[9,4],[9,10],[10,3],[10,6],[10,14],[11,5],[11,9],[12,0],[12,6],[12,13],[13,2],[13,6],[13,8],[14,1],[14,3],[14,5],[14,11]], su: [[0,7],[1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9],[7,10],[7,11],[7,12],[7,13],[7,14],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7]], kopru: [[6,7,"h"],[7,0,"v"],[7,12,"v"],[9,7,"h"]] },
+    { dunya: 2, n: 17, enaz: 43, cikis: [7,13], saman: [[1,6],[1,13],[2,10],[2,11],[2,15],[3,12],[3,16],[4,14],[5,13],[6,11],[6,12],[6,15],[7,9],[7,12],[7,14],[9,2],[9,5],[9,14],[10,0],[10,3],[10,7],[10,12],[11,3],[11,12],[12,3],[12,10],[13,2],[13,6],[13,16],[14,4],[14,9],[15,3],[15,13],[15,16],[16,1],[16,10],[16,15]], su: [[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,8],[7,8],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[8,15],[8,16],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[15,8],[16,8]], kopru: [[8,6,"v"],[8,11,"v"],[12,8,"h"],[16,8,"h"]] },
+    { dunya: 2, n: 17, enaz: 44, cikis: [1,12], saman: [[0,3],[0,13],[1,1],[1,14],[2,4],[2,8],[2,16],[3,3],[3,12],[4,0],[4,7],[4,13],[4,15],[5,9],[5,12],[5,15],[6,1],[6,10],[6,14],[7,4],[7,8],[7,16],[8,6],[9,4],[9,12],[10,3],[10,7],[10,15],[11,0],[11,4],[11,6],[12,2],[12,9],[13,1],[13,13],[14,3],[14,10],[15,7],[16,1],[16,2]], su: [[0,5],[0,11],[1,5],[1,11],[2,5],[2,11],[3,5],[3,11],[4,5],[4,11],[5,5],[5,11],[6,5],[6,11],[7,5],[7,11],[8,5],[8,11],[9,5],[9,11],[10,5],[10,11],[11,5],[11,11],[12,5],[12,11],[13,5],[13,11],[14,5],[14,11],[15,5],[15,11],[16,5],[16,11]], kopru: [[13,11,"h"],[15,5,"h"]] },
+    { dunya: 2, n: 17, enaz: 44, cikis: [0,3], saman: [[0,2],[0,7],[0,13],[1,4],[1,10],[1,14],[2,0],[2,6],[2,12],[2,15],[3,3],[3,11],[3,13],[4,1],[4,9],[4,12],[4,16],[6,6],[7,4],[7,7],[7,14],[8,1],[8,12],[9,8],[9,15],[10,5],[10,10],[10,11],[12,6],[12,10],[13,1],[13,7],[13,13],[13,15],[14,7],[14,9],[15,16],[16,2]], su: [[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6],[5,7],[5,8],[5,9],[5,10],[5,11],[5,12],[5,13],[5,14],[5,15],[5,16],[11,0],[11,1],[11,2],[11,3],[11,4],[11,5],[11,6],[11,7],[11,8],[11,9],[11,10],[11,11],[11,12],[11,13],[11,14],[11,15],[11,16]], kopru: [[5,13,"v"],[11,8,"v"]] },
+  ];
+  let TEMA = 0;                        // 0 çayır, 1 nehir, 2 lav
+  let bolum = 0, CIKIS = BOLUMLER[0].cikis, SAMANLAR = BOLUMLER[0].saman, SULAR = [], KOPRULER = [];
+
+  const tarla = document.getElementById('tarla');
+  const mesaj = document.getElementById('mesaj');
+  const HUCRE = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hucre'));
+  const duvarVar = (r, c) => SAMANLAR.some(([a, b]) => a === r && b === c);
+
+  /* Tekrarlanabilir rastgelelik: her açılışta aynı görünüm */
+  function rastgele(tohum) {
+    return function () {
+      tohum |= 0; tohum = tohum + 0x6D2B79F5 | 0;
+      let t = Math.imul(tohum ^ tohum >>> 15, 1 | tohum);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+
+  /* ---------------- GÖKYÜZÜ: BULUTLAR ---------------- */
+  function bulutSvg(w, R) {
+    const h = w * .5;
+    let daireler = '';
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const x = w * (.14 + .72 * i / (n - 1)), tepe = Math.sin(i / (n - 1) * Math.PI);
+      const rr = w * (.1 + .09 * tepe + R() * .03);
+      daireler += `<circle cx="${x.toFixed(1)}" cy="${(h * .72 - tepe * h * .3).toFixed(1)}" r="${rr.toFixed(1)}"/>`;
+    }
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <defs><linearGradient id="bg${w}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dcecf8"/></linearGradient></defs>
+      <g fill="url(#bg${w})">${daireler}
+        <rect x="${w * .1}" y="${h * .62}" width="${w * .8}" height="${h * .22}" rx="${h * .11}"/></g></svg>`;
+  }
+  (function gokyuzu() {
+    const gok = document.getElementById('gok'), R = rastgele(9);
+    const bulutlar = [
+      { w: 260, ust: 6,  sure: 95, gecik: -20, op: .95 },
+      { w: 180, ust: 18, sure: 120, gecik: -80, op: .85 },
+      { w: 320, ust: 30, sure: 150, gecik: -50, op: .9 },
+      { w: 150, ust: 48, sure: 110, gecik: -100, op: .8 },
+      { w: 240, ust: 62, sure: 135, gecik: -15, op: .9 },
+      { w: 200, ust: 80, sure: 100, gecik: -65, op: .75 },
+      { w: 280, ust: 14, sure: 170, gecik: -140, op: .7 },
+    ];
+    const onde = [
+      { w: 300, ust: 34, sure: 85,  gecik: -30, op: .26 },
+      { w: 230, ust: 52, sure: 110, gecik: -75, op: .22 },
+      { w: 340, ust: 68, sure: 95,  gecik: -10, op: .2 },
+    ];
+    const on = document.getElementById('onGok');
+    onde.forEach(b => {
+      const d = document.createElement('div');
+      d.className = 'bulut';
+      d.style.top = b.ust + '%'; d.style.opacity = b.op;
+      d.style.animationDuration = b.sure + 's'; d.style.animationDelay = b.gecik + 's';
+      d.innerHTML = bulutSvg(b.w, R).replace(/id="bg\d+"/, 'id="bo' + b.w + '"').replace(/url\(#bg\d+\)/, 'url(#bo' + b.w + ')');
+      on.appendChild(d);
+    });
+    bulutlar.forEach(b => {
+      const d = document.createElement('div');
+      d.className = 'bulut';
+      d.style.top = b.ust + '%';
+      d.style.opacity = b.op;
+      d.style.animationDuration = b.sure + 's';
+      d.style.animationDelay = b.gecik + 's';
+      d.innerHTML = bulutSvg(b.w, R);
+      gok.appendChild(d);
+    });
+  })();
+
+  /* ---------------- VOLKANİK ZEMİN (lav dünyası) ---------------- */
+  function volkanikZemin(g, boyut, R, alan) {
+    g.fillStyle = '#2c201e'; g.fillRect(0, 0, boyut, boyut);
+    // kül ve kızıl lekeler
+    for (let i = 0; i < 50 * alan; i++) {
+      const x = R() * boyut, y = R() * boyut, rr = 30 + R() * 80;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr), t = R();
+      gr.addColorStop(0, t < .4 ? 'rgba(125,112,106,.26)' : t < .75 ? 'rgba(0,0,0,.34)' : 'rgba(170,55,20,.22)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    }
+    // bazalt taş parçaları
+    const taslar = ['#3a2c29', '#4a3a35', '#1f1614', '#53423c', '#2a1f1c'];
+    for (let i = 0; i < 1500 * alan; i++) {
+      const x = R() * boyut, y = R() * boyut, rr = 1.2 + R() * 3.2;
+      g.fillStyle = taslar[Math.floor(R() * taslar.length)];
+      g.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = k * 1.047 + R() * .5, d = rr * (.7 + R() * .5);
+        g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d);
+      }
+      g.closePath(); g.fill();
+    }
+    // parlayan çatlaklar
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < 16 * alan; i++) {
+      let x = R() * boyut, y = R() * boyut, a = R() * 6.28;
+      g.beginPath(); g.moveTo(x, y);
+      const n = 5 + Math.floor(R() * 8);
+      for (let k = 0; k < n; k++) {
+        a += (R() - .5) * 1.4; const d = 6 + R() * 14;
+        x += Math.cos(a) * d; y += Math.sin(a) * d; g.lineTo(x, y);
+      }
+      g.shadowColor = '#ff6a00'; g.shadowBlur = 9;
+      g.strokeStyle = '#ff9a2a'; g.lineWidth = 1 + R() * .9; g.stroke();
+      g.shadowBlur = 0; g.strokeStyle = 'rgba(255,230,140,.8)'; g.lineWidth = .4; g.stroke();
+    }
+    g.shadowBlur = 0;
+    // kül tozu
+    for (let i = 0; i < 500 * alan; i++) {
+      g.fillStyle = `rgba(190,175,165,${(.05 + R() * .12).toFixed(2)})`;
+      g.fillRect(R() * boyut, R() * boyut, 1 + R() * 1.6, 1 + R() * 1.6);
+    }
+  }
+
+  /* ---------------- ÇİMEN (canvas ile çizim) ---------------- */
+  function cimenCiz() {
+    const cv = document.getElementById('cimen');
+    const boyut = HUCRE() * N;
+    const olcek = 2;
+    cv.width = cv.height = boyut * olcek;
+    const g = cv.getContext('2d');
+    g.scale(olcek, olcek);
+    const R = rastgele(42 + N);
+    const alan = boyut * boyut / (416 * 416);
+
+    if (TEMA === 2) { volkanikZemin(g, boyut, R, alan); return; }
+    g.fillStyle = '#52ad35'; g.fillRect(0, 0, boyut, boyut);
+
+    // Büyük yumuşak açık/koyu lekeler (daha canlı: parlak yeşil ve sarımsı tonlar)
+    for (let i = 0; i < 46 * alan; i++) {
+      const x = R() * boyut, y = R() * boyut, rr = 40 + R() * 90;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      const t = R();
+      gr.addColorStop(0, t < .4 ? 'rgba(160,225,70,.34)' : t < .7 ? 'rgba(20,90,25,.24)' : 'rgba(215,235,90,.2)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    }
+
+    // Binlerce ot yaprağı
+    const renkler = ['#2f8a2a','#3f9c30','#52b23b','#6cc84a','#85dc5a','#2a7a25','#9be66b','#b4ef7c'];
+    g.lineCap = 'round';
+    for (let i = 0; i < 9500 * alan; i++) {
+      const x = R() * boyut, y = R() * boyut;
+      const boy = 4 + R() * 7, egim = (R() - .5) * 1.1;
+      g.strokeStyle = renkler[Math.floor(R() * renkler.length)];
+      g.lineWidth = .8 + R() * .9;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + egim * boy * .4, y - boy * .6, x + egim * boy, y - boy);
+      g.stroke();
+    }
+
+    // Çiçekler: daha çok ve daha renkli
+    const cicek = ['#ffffff', '#fff2a8', '#ffd1ec', '#e9e2ff', '#ffb36b', '#ff8fb1', '#b9d8ff'];
+    for (let i = 0; i < 150 * alan; i++) {
+      const x = R() * boyut, y = R() * boyut, rr = 1.4 + R() * 1.1;
+      const renk = cicek[Math.floor(R() * cicek.length)];
+      g.fillStyle = renk;
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.2566;
+        g.beginPath(); g.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, rr * .75, 0, 7); g.fill();
+      }
+      g.fillStyle = '#f2b705';
+      g.beginPath(); g.arc(x, y, rr * .55, 0, 7); g.fill();
+    }
+  }
+
+  /* Rüzgârda sallanan ot tutamları + kelebekler */
+  function otlariKur() {
+    const kap = document.getElementById('otlar');
+    kap.innerHTML = '';
+    const R = rastgele(900 + N), boyut = HUCRE() * N;
+    const altKap = document.getElementById('altDuman');
+    altKap.innerHTML = '';
+    if (TEMA === 2) {
+      // Lav dünyası: tahtadan yükselen duman ve kıvılcımlar
+      for (let i = 0; i < Math.round(N * 1.1); i++) {
+        const w = HUCRE() * (.7 + R() * 1.1), d = document.createElement('div');
+        d.className = 'duman';
+        d.style.width = d.style.height = w + 'px';
+        d.style.left = (R() * (boyut - w)) + 'px'; d.style.top = (R() * (boyut - w)) + 'px';
+        d.style.setProperty('--s', (5 + R() * 5).toFixed(1) + 's');
+        d.style.setProperty('--x', ((R() - .3) * 50).toFixed(0) + 'px');
+        d.style.setProperty('--yy', (-(50 + R() * 70)).toFixed(0) + 'px');
+        d.style.animationDelay = (-R() * 9).toFixed(1) + 's';
+        kap.appendChild(d);
+      }
+      for (let i = 0; i < Math.round(N * 1.8); i++) {
+        const d = document.createElement('div');
+        d.className = 'kor';
+        d.style.left = (R() * boyut) + 'px'; d.style.top = (R() * boyut) + 'px';
+        d.style.setProperty('--s', (2.5 + R() * 3).toFixed(1) + 's');
+        d.style.setProperty('--x', ((R() - .5) * 40).toFixed(0) + 'px');
+        d.style.animationDelay = (-R() * 5).toFixed(1) + 's';
+        kap.appendChild(d);
+      }
+      // platformun altından ve kenarlarından çıkan koyu duman
+      const gen = boyut + 100, yuk = boyut + 130;
+      for (let i = 0; i < 22; i++) {
+        const w = 40 + R() * 70, d = document.createElement('div');
+        d.className = 'duman';
+        d.style.width = d.style.height = w + 'px';
+        d.style.left = (R() * (gen - w)) + 'px';
+        d.style.top = (yuk * (.55 + R() * .45) - w) + 'px';
+        d.style.setProperty('--s', (6 + R() * 5).toFixed(1) + 's');
+        d.style.setProperty('--x', ((R() - .5) * 60).toFixed(0) + 'px');
+        d.style.setProperty('--yy', (-(110 + R() * 90)).toFixed(0) + 'px');
+        d.style.animationDelay = (-R() * 10).toFixed(1) + 's';
+        altKap.appendChild(d);
+      }
+      return;
+    }
+    const yesil = ['#2f8a2a','#3f9c30','#52b23b','#6cc84a','#85dc5a','#9be66b'];
+    const adet = Math.round(N * N * 1.2);
+    for (let i = 0; i < adet; i++) {
+      const w = HUCRE() * (.26 + R() * .14), h = w * 1.15;
+      const d = document.createElement('div');
+      d.className = 'ot';
+      d.style.width = w + 'px'; d.style.height = h + 'px';
+      d.style.left = (R() * (boyut - w)) + 'px';
+      d.style.top  = (R() * (boyut - h)) + 'px';
+      d.style.setProperty('--s', (2.2 + R() * 2.4).toFixed(2) + 's');
+      d.style.setProperty('--a', (4 + R() * 6).toFixed(1) + 'deg');
+      d.style.animationDelay = (-R() * 4).toFixed(2) + 's';
+      let yap = '';
+      const n = 4 + Math.floor(R() * 2);
+      for (let k = 0; k < n; k++) {
+        const x = 8 + k * (24 / (n - 1)), uc = x + (k - (n - 1) / 2) * 3.2;
+        yap += `<path d="M${x.toFixed(1)} 40 Q${(x + (uc - x) * .3).toFixed(1)} 22 ${uc.toFixed(1)} ${(6 + R() * 8).toFixed(1)}"
+                 fill="none" stroke="${yesil[Math.floor(R() * yesil.length)]}" stroke-width="${(2.4 + R() * 1.4).toFixed(1)}" stroke-linecap="round"/>`;
+      }
+      d.innerHTML = `<svg viewBox="0 0 40 40" preserveAspectRatio="none">${yap}</svg>`;
+      kap.appendChild(d);
+    }
+    // kelebekler (yalnızca bir kez eklenir)
+    if (!tarla.querySelector('.kelebek')) {
+      const kel = (sinif, k1, k2) => {
+        const d = document.createElement('div');
+        d.className = 'kelebek ' + sinif;
+        d.innerHTML = `<svg viewBox="0 0 20 20"><g class="kanat">
+          <ellipse cx="6" cy="8" rx="5.2" ry="4.4" fill="${k1}"/><ellipse cx="14" cy="8" rx="5.2" ry="4.4" fill="${k1}"/>
+          <ellipse cx="6.6" cy="13.4" rx="3.6" ry="3.2" fill="${k2}"/><ellipse cx="13.4" cy="13.4" rx="3.6" ry="3.2" fill="${k2}"/></g>
+          <rect x="9.2" y="4" width="1.6" height="12" rx=".8" fill="#2b2118"/></svg>`;
+        tarla.appendChild(d);
+      };
+      kel('k1', '#ff9d3a', '#ffd27a');
+      kel('k2', '#8fc4ff', '#e9f3ff');
+    }
+  }
+
+  /* ---------------- SAMAN BALYASI ---------------- */
+  function samanSvg(r, c) {
+    const R = rastgele(r * 31 + c * 7 + 5);
+    const pal = ['#f3dc8a','#e2bd52','#cfa23a','#b98a2a','#f7e7a6','#d9b04a'];
+    let saplar = '';
+    for (let i = 0; i < 60; i++) {
+      const x = 5 + R() * 46, y = 5 + R() * 46;
+      const uz = 6 + R() * 12, a = (R() - .5) * .7;
+      const x2 = x + Math.cos(a) * uz, y2 = y + Math.sin(a) * uz;
+      saplar += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
+        stroke="${pal[Math.floor(R() * pal.length)]}" stroke-width="${(.8 + R() * 1.1).toFixed(1)}" stroke-linecap="round"/>`;
+    }
+    // balyanın kenarından taşan saplar
+    let tasan = '';
+    for (let i = 0; i < 14; i++) {
+      const kenar = Math.floor(R() * 4), t = 6 + R() * 44;
+      const [x, y] = [[t, 4], [t, 52], [4, t], [52, t]][kenar];
+      const [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]][kenar];
+      tasan += `<line x1="${x}" y1="${y}" x2="${(x + dx * (2 + R() * 3) + (R() - .5) * 3).toFixed(1)}" y2="${(y + dy * (2 + R() * 3) + (R() - .5) * 3).toFixed(1)}"
+        stroke="${pal[Math.floor(R() * 3)]}" stroke-width="1" stroke-linecap="round"/>`;
+    }
+    const id = `s${r}_${c}`;
+    return `
+      <svg viewBox="0 0 56 56">
+        <defs>
+          <clipPath id="k${id}"><rect x="4" y="4" width="48" height="48" rx="8"/></clipPath>
+          <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f0d27a"/><stop offset="1" stop-color="#c5972f"/>
+          </linearGradient>
+          <linearGradient id="p${id}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#4a2f00" stop-opacity=".3"/>
+          </linearGradient>
+        </defs>
+        <rect x="7" y="9" width="48" height="48" rx="9" fill="rgba(0,0,0,.32)"/>
+        <rect x="4" y="4" width="48" height="48" rx="8" fill="url(#g${id})"/>
+        <g clip-path="url(#k${id})">${saplar}</g>
+        <rect x="4" y="4" width="48" height="48" rx="8" fill="url(#p${id})"/>
+        ${tasan}
+        <g stroke-linecap="round">
+          <line x1="18" y1="4" x2="18" y2="52" stroke="#5e4217" stroke-width="3"/>
+          <line x1="17" y1="4" x2="17" y2="52" stroke="#a27a35" stroke-width="1"/>
+          <line x1="38" y1="4" x2="38" y2="52" stroke="#5e4217" stroke-width="3"/>
+          <line x1="37" y1="4" x2="37" y2="52" stroke="#a27a35" stroke-width="1"/>
+        </g>
+        <rect x="4" y="4" width="48" height="48" rx="8" fill="none" stroke="#8d6820" stroke-width="1.6"/>
+      </svg>`;
+  }
+
+  /* ---------------- ÇIKIŞ KAPISI ---------------- */
+  const KAPI_SVG = `
+    <svg viewBox="0 0 56 56">
+      <ellipse cx="28" cy="30" rx="27" ry="25" fill="#6b4a26" opacity=".55"/>
+      <rect x="9" y="8" width="38" height="40" fill="#2b4a1f"/>
+      <g class="kapi-sol">
+        <rect x="9" y="10" width="19" height="36" fill="#a8743a" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="9" y1="19" x2="28" y2="19" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="9" y1="28" x2="28" y2="28" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="9" y1="37" x2="28" y2="37" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="9" y1="46" x2="28" y2="12" stroke="#7d5223" stroke-width="2.5"/>
+      </g>
+      <g class="kapi-sag">
+        <rect x="28" y="10" width="19" height="36" fill="#a8743a" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="28" y1="19" x2="47" y2="19" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="28" y1="28" x2="47" y2="28" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="28" y1="37" x2="47" y2="37" stroke="#4a2f12" stroke-width="1.5"/>
+        <line x1="47" y1="46" x2="28" y2="12" stroke="#7d5223" stroke-width="2.5"/>
+      </g>
+      <rect x="4" y="5" width="7" height="45" rx="2" fill="#7a5127" stroke="#3e2a14" stroke-width="1.5"/>
+      <rect x="45" y="5" width="7" height="45" rx="2" fill="#7a5127" stroke="#3e2a14" stroke-width="1.5"/>
+      <rect x="4" y="3" width="48" height="6" rx="2" fill="#8c5e2e" stroke="#3e2a14" stroke-width="1.5"/>
+    </svg>`;
+
+  /* ---------------- BAŞLANGIÇ NOKTASI ---------------- */
+  const BASLA_SVG = `
+    <svg viewBox="0 0 56 56">
+      <defs><radialGradient id="toprak">
+        <stop offset="0" stop-color="#9b6f3c"/><stop offset=".7" stop-color="#7d5a2e"/><stop offset="1" stop-color="#7d5a2e" stop-opacity="0"/>
+      </radialGradient></defs>
+      <ellipse cx="28" cy="29" rx="26" ry="24" fill="url(#toprak)"/>
+      <rect x="9" y="22" width="38" height="14" rx="3" fill="#c79a5a" stroke="#5a3d1f" stroke-width="1.5"/>
+      <text x="28" y="32.5" text-anchor="middle" font-size="9" font-weight="bold" font-family="system-ui,sans-serif" fill="#4a2f12">BAŞLA</text>
+    </svg>`;
+
+  /* ---------------- KOYUN ---------------- */
+  const KOYUN_SVG = `
+    <svg viewBox="0 0 60 60">
+      <ellipse cx="30" cy="53" rx="19" ry="4" fill="rgba(0,0,0,.28)"/>
+      <g class="bacak b2"><rect x="24" y="41" width="4.4" height="12" rx="2.2" fill="#4a3d36"/></g>
+      <g class="bacak b4"><rect x="40" y="41" width="4.4" height="12" rx="2.2" fill="#4a3d36"/></g>
+      <g class="govde">
+        <g fill="#d6cfba">
+          <circle cx="19" cy="34" r="9"/><circle cx="28" cy="29" r="10.5"/><circle cx="38" cy="30" r="10"/>
+          <circle cx="43" cy="36" r="8"/><circle cx="24" cy="40" r="8"/><circle cx="33" cy="41" r="9"/>
+          <circle cx="14" cy="38" r="6"/><circle cx="40" cy="42" r="6.5"/>
+        </g>
+        <g fill="#f8f4e9">
+          <circle cx="19" cy="32.5" r="9"/><circle cx="28" cy="27.5" r="10.5"/><circle cx="38" cy="28.5" r="10"/>
+          <circle cx="43" cy="34.5" r="8"/><circle cx="24" cy="38.5" r="8"/><circle cx="33" cy="39.5" r="9"/>
+          <circle cx="14" cy="36.5" r="6"/><circle cx="40" cy="40.5" r="6.5"/><circle cx="30" cy="33" r="11"/>
+        </g>
+        <g fill="#fff" opacity=".9">
+          <circle cx="25" cy="24" r="3.5"/><circle cx="35" cy="25" r="3"/><circle cx="18" cy="30" r="2.5"/><circle cx="41" cy="31" r="2.5"/>
+        </g>
+        <circle cx="12.5" cy="33" r="3.8" fill="#f8f4e9"/>
+        <path d="M41 33 Q34 30 28 36 Q34 38 40.5 39 Z" fill="#c92a37"/>
+        <path d="M40.5 27 Q46.5 26 48 33 L47 41 Q42 42.5 39.5 39 Z" fill="#e63946"/>
+        <path d="M41 31 L46.5 30.5 M40.5 35 L47 35" stroke="#fff" stroke-width=".9" opacity=".7"/>
+        <g class="kafa">
+          <ellipse cx="47" cy="25" rx="4.8" ry="2.2" transform="rotate(-28 47 25)" fill="#3a2f2a"/>
+          <ellipse cx="50.5" cy="32" rx="6.6" ry="7.6" fill="#3a2f2a"/>
+          <ellipse cx="53.5" cy="36" rx="3.2" ry="2.4" fill="#6b5a50"/>
+          <circle cx="53" cy="29.5" r="1.9" fill="#fff"/><circle cx="53.4" cy="29.6" r="1" fill="#000"/>
+          <circle cx="48" cy="23.5" r="4.6" fill="#f8f4e9"/>
+        </g>
+      </g>
+      <g class="bacak b1"><rect x="18" y="41" width="4.4" height="12" rx="2.2" fill="#2f2622"/></g>
+      <g class="bacak b3"><rect x="34" y="41" width="4.4" height="12" rx="2.2" fill="#2f2622"/></g>
+    </svg>`;
+
+  /* ---------------- LAV DÜNYASI: TAŞ KAYA (balya yerine) ---------------- */
+  function kayaSvg(r, c) {
+    const R = rastgele(r * 57 + c * 13 + 11), id = `ky${r}_${c}`;
+    const n = 9, nokta = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.2832 + (R() - .5) * .35, d = 18 + R() * 7;
+      nokta.push([28 + Math.cos(a) * d, 29 + Math.sin(a) * d * .92]);
+    }
+    const yol = 'M' + nokta.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L') + ' Z';
+    // aydınlık yüzeyler: merkezden iki komşu köşeye
+    let yuzey = '';
+    for (let i = 0; i < n; i++) {
+      const a = nokta[i], b = nokta[(i + 1) % n], ust = (a[1] + b[1]) / 2 < 27;
+      yuzey += `<path d="M26 27 L${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)} Z" fill="${ust ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.2)'}" opacity="${(.5 + R() * .5).toFixed(2)}"/>`;
+    }
+    let catlak = '';
+    for (let k = 0; k < 2; k++) {
+      let x = 20 + R() * 16, y = 18 + R() * 18, d = 'M' + x.toFixed(1) + ' ' + y.toFixed(1);
+      for (let j = 0; j < 3; j++) { x += (R() - .5) * 11; y += 3 + R() * 6; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+      catlak += `<path class="lavParla" style="animation-delay:${(-R() * 2).toFixed(1)}s" d="${d}" fill="none" stroke="#ff8a1f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return `<svg viewBox="0 0 56 56">
+      <defs><radialGradient id="${id}" cx=".38" cy=".3" r=".85">
+        <stop offset="0" stop-color="#8d847e"/><stop offset=".55" stop-color="#524a46"/><stop offset="1" stop-color="#211a18"/></radialGradient></defs>
+      <ellipse cx="31" cy="49" rx="22" ry="6" fill="rgba(0,0,0,.4)"/>
+      <path d="${yol}" fill="url(#${id})" stroke="#150e0c" stroke-width="1.6" stroke-linejoin="round"/>
+      ${yuzey}${catlak}
+    </svg>`;
+  }
+
+  /* ---------------- NEHİR VE KÖPRÜ ---------------- */
+  const suVar = (r, c) => SULAR.some(([a, b]) => a === r && b === c);
+  const kopruYon = (r, c) => { const k = KOPRULER.find(([a, b]) => a === r && b === c); return k ? k[2] : null; };
+
+  function suSvg(r, c) {
+    if (TEMA === 2) return lavSvg(r, c);
+    const kara = (rr, cc) => rr >= 0 && rr < N && cc >= 0 && cc < N && !suVar(rr, cc);
+    const gec = ((r * 5 + c * 3) % 7) * -.37;
+    return `<svg viewBox="0 0 56 56">
+      <defs><linearGradient id="sg${r}_${c}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#58b6ec"/><stop offset="1" stop-color="#2a7fc4"/></linearGradient></defs>
+      <rect width="56" height="56" fill="url(#sg${r}_${c})"/>
+      <g class="onda" style="animation-delay:${gec}s" fill="none" stroke="#fff" stroke-linecap="round">
+        <path d="M-28 16 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0" stroke-width="1.6" opacity=".5"/>
+        <path d="M-28 38 q7 5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0" stroke-width="1.4" opacity=".38"/>
+      </g>
+      ${kara(r - 1, c) ? '<rect x="0" y="0" width="56" height="5" fill="#c9ae6b"/><rect x="0" y="5" width="56" height="1.6" fill="#7a5e2c"/>' : ''}
+      ${kara(r + 1, c) ? '<rect x="0" y="51" width="56" height="5" fill="#c9ae6b"/><rect x="0" y="49.4" width="56" height="1.6" fill="#7a5e2c"/>' : ''}
+      ${kara(r, c - 1) ? '<rect x="0" y="0" width="5" height="56" fill="#c9ae6b"/><rect x="5" y="0" width="1.6" height="56" fill="#7a5e2c"/>' : ''}
+      ${kara(r, c + 1) ? '<rect x="51" y="0" width="5" height="56" fill="#c9ae6b"/><rect x="49.4" y="0" width="1.6" height="56" fill="#7a5e2c"/>' : ''}
+    </svg>`;
+  }
+
+  function lavSvg(r, c) {
+    const kara = (rr, cc) => rr >= 0 && rr < N && cc >= 0 && cc < N && !suVar(rr, cc);
+    const R = rastgele(r * 131 + c * 17 + 3), gec = -R() * 4;
+    let kabuk = '', kabarcik = '';
+    for (let i = 0; i < 3; i++) {
+      const x = 6 + R() * 44, y = 6 + R() * 44, rx = 6 + R() * 9, ry = 4 + R() * 6;
+      kabuk += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="#3a160d" opacity=".82" transform="rotate(${(R() * 60 - 30).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+    }
+    for (let i = 0; i < 3; i++) {
+      kabarcik += `<circle class="lavParla" style="animation-delay:${(-R() * 2).toFixed(1)}s" cx="${(6 + R() * 44).toFixed(1)}" cy="${(6 + R() * 44).toFixed(1)}" r="${(1.4 + R() * 2).toFixed(1)}" fill="#fff0a0"/>`;
+    }
+    const kenar = (x, y, w, h, x2, y2, w2, h2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#2a1b17"/><rect x="${x2}" y="${y2}" width="${w2}" height="${h2}" fill="#ff8a1f" class="lavParla"/>`;
+    return `<svg viewBox="0 0 56 56">
+      <defs><linearGradient id="lg${r}_${c}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffc83a"/><stop offset=".55" stop-color="#ff7a12"/><stop offset="1" stop-color="#e03e0a"/></linearGradient></defs>
+      <rect width="56" height="56" fill="url(#lg${r}_${c})"/>
+      <g class="lavTas" style="animation-delay:${gec.toFixed(1)}s">${kabuk}</g>
+      <g class="onda" style="animation-delay:${gec.toFixed(1)}s" fill="none" stroke="#ffe9a0" stroke-linecap="round">
+        <path d="M-28 20 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0" stroke-width="1.5" opacity=".5"/>
+        <path d="M-28 42 q7 5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0" stroke-width="1.3" opacity=".4"/>
+      </g>
+      ${kabarcik}
+      ${kara(r - 1, c) ? kenar(0, 0, 56, 5, 0, 5, 56, 1.6) : ''}
+      ${kara(r + 1, c) ? kenar(0, 51, 56, 5, 0, 49.4, 56, 1.6) : ''}
+      ${kara(r, c - 1) ? kenar(0, 0, 5, 56, 5, 0, 1.6, 56) : ''}
+      ${kara(r, c + 1) ? kenar(51, 0, 5, 56, 49.4, 0, 1.6, 56) : ''}
+    </svg>`;
+  }
+
+  // Köprü: 'h' = yatay geçilir (korkuluklar üstte ve altta), 'v' = dikey geçilir
+  function kopruSvg(yon) {
+    if (TEMA === 2) return tasKopruSvg(yon);
+    let tahtalar = '';
+    for (let x = -3; x < 59; x += 6.2) {
+      tahtalar += `<rect x="${x.toFixed(1)}" y="7" width="5.3" height="42" rx="1" fill="${Math.round(x) % 2 ? '#b98445' : '#a8733a'}" stroke="#5f3d18" stroke-width=".8"/>`;
+    }
+    let direkler = '';
+    for (let x = 0; x < 56; x += 14) {
+      direkler += `<rect x="${x - 1.5}" y="2" width="3.4" height="8" rx="1" fill="#6b4520"/><rect x="${x - 1.5}" y="46" width="3.4" height="8" rx="1" fill="#6b4520"/>`;
+    }
+    const donus = yon === 'v' ? ' transform="rotate(90 28 28)"' : '';
+    return `<svg viewBox="0 0 56 56"><g${donus}>
+      <rect x="-3" y="10" width="62" height="42" fill="rgba(0,40,80,.28)"/>
+      ${tahtalar}
+      <rect x="-3" y="4" width="62" height="3.6" rx="1.4" fill="#7a4f22" stroke="#4a2f12" stroke-width=".8"/>
+      <rect x="-3" y="48.4" width="62" height="3.6" rx="1.4" fill="#7a4f22" stroke="#4a2f12" stroke-width=".8"/>
+      ${direkler}
+    </g></svg>`;
+  }
+
+  // Lav dünyasının taş köprüsü
+  function tasKopruSvg(yon) {
+    let plakalar = '';
+    for (let x = -3; x < 59; x += 8.2) {
+      plakalar += `<rect x="${x.toFixed(1)}" y="7" width="7.4" height="42" rx="1.5" fill="${Math.round(x / 8) % 2 ? '#8a827d' : '#756d68'}" stroke="#2b2422" stroke-width=".9"/>
+                   <path d="M${(x + 2).toFixed(1)} 14 l2 6 l-1 5" fill="none" stroke="#4a4340" stroke-width=".7"/>`;
+    }
+    let direkler = '';
+    for (let x = 0; x < 56; x += 14) {
+      direkler += `<rect x="${x - 2}" y="1.5" width="4.4" height="9" rx="1.2" fill="#2a2226"/><rect x="${x - 2}" y="45.5" width="4.4" height="9" rx="1.2" fill="#2a2226"/>`;
+    }
+    const donus = yon === 'v' ? ' transform="rotate(90 28 28)"' : '';
+    return `<svg viewBox="0 0 56 56"><g${donus}>
+      <rect x="-3" y="10" width="62" height="42" fill="rgba(90,20,0,.4)"/>
+      ${plakalar}
+      <rect x="-3" y="4" width="62" height="3.8" rx="1.4" fill="#2a2226" stroke="#ff8a1f" stroke-width=".7"/>
+      <rect x="-3" y="48.3" width="62" height="3.8" rx="1.4" fill="#2a2226" stroke="#ff8a1f" stroke-width=".7"/>
+      ${direkler}
+    </g></svg>`;
+  }
+
+  /* ---------------- SAHNEYİ KUR ---------------- */
+  function yerlestir(el, r, c) {
+    el.style.left = (c * HUCRE()) + 'px';
+    el.style.top  = (r * HUCRE()) + 'px';
+  }
+  function nesneEkle(sinif, r, c, html) {
+    const d = document.createElement('div');
+    d.className = 'nesne ' + sinif;
+    d.innerHTML = html;
+    yerlestir(d, r, c);
+    tarla.appendChild(d);
+    return d;
+  }
+
+  let kapi;
+  const ipucuEl = document.getElementById('ipucu');
+  function sahneKur() {
+    tarla.querySelectorAll('.nesne, .sicrama').forEach(e => e.remove());
+    const lv = BOLUMLER[bolum];
+    // Harita büyüdükçe kareler (ve koyun, balya vb.) küçülür; tarla hep aynı genişlikte kalır
+    N = lv.n; BASLANGIC = [N - 1, 0];
+    TEMA = lv.dunya || 0;
+    document.body.classList.toggle('lavTema', TEMA === 2);
+    tarla.classList.toggle('lav', TEMA === 2);
+    const hs = Math.max(24, Math.floor(Math.min(460, window.innerWidth - 40) / N));
+    document.documentElement.style.setProperty('--hucre', hs + 'px');
+    document.documentElement.style.setProperty('--n', N);
+    cimenCiz(); otlariKur();
+    CIKIS = lv.cikis; SAMANLAR = lv.saman; SULAR = lv.su || []; KOPRULER = lv.kopru || [];
+    SULAR.forEach(([r, c]) => nesneEkle('su', r, c, suSvg(r, c)));
+    KOPRULER.forEach(([r, c, y]) => nesneEkle('kopru', r, c, kopruSvg(y)));
+    nesneEkle('baslangic', ...BASLANGIC, BASLA_SVG);
+    kapi = nesneEkle('cikis', ...CIKIS, KAPI_SVG);
+    // lav dünyasında balyalar yerine taş kayalar durur
+    SAMANLAR.forEach(([r, c]) => nesneEkle('saman', r, c, TEMA === 2 ? kayaSvg(r, c) : samanSvg(r, c)));
+    ipucuEl.textContent = lv.ipucu || '';
+  }
+
+  const koyun = document.createElement('div');
+  koyun.id = 'koyun';
+  koyun.innerHTML = `<div class="ic"><div class="yon">${KOYUN_SVG}</div></div>`;
+  tarla.appendChild(koyun);
+
+  /* ---------------- SES (Web Audio, dosya gerekmez) ---------------- */
+  let ac = null, sesAcik = true;
+  function sesHazir() {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+    if (ac && ac.state === 'suspended') ac.resume();
+    return ac && sesAcik;
+  }
+  function nota(f1, f2, sure, tip = 'sine', ses = .12, bekle = 0) {
+    const t0 = ac.currentTime + bekle, o = ac.createOscillator(), g = ac.createGain();
+    o.type = tip;
+    o.frequency.setValueAtTime(f1, t0);
+    if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t0 + sure);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(ses, t0 + .01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + sure);
+    o.connect(g).connect(ac.destination);
+    o.start(t0); o.stop(t0 + sure + .02);
+  }
+  function gurultu(sure, ses = .2, kesim = 500, tip = 'lowpass') {
+    const n = Math.floor(ac.sampleRate * sure), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const k = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = tip; f.frequency.value = kesim; g.gain.value = ses;
+    k.buffer = buf; k.connect(f).connect(g).connect(ac.destination); k.start();
+  }
+  const SES = {
+    adim()   { if (sesHazir()) nota(210 + Math.random() * 30, 150, .06, 'sine', .035); },   // çok yumuşak adım sesi
+    carpma() { },                                                                           // çarpma sesi kaldırıldı
+    dusme()  { if (sesHazir()) nota(480, 120, .6, 'sine', .06); },
+    kazan()  {
+      if (!sesHazir()) return;
+      [523, 659, 784, 1047].forEach((f, i) => nota(f, f, .26, 'sine', .07, i * .12));
+    },
+    // Suya düşme: damla "jül-p" sesi (aşağıdan yukarı kayan baloncuk + küçük damla)
+    su()     {
+      if (!sesHazir()) return;
+      nota(230, 640, .15, 'sine', .11);            // jül
+      nota(760, 1150, .06, 'sine', .07, .13);      // p
+      nota(520, 330, .09, 'sine', .025, .23);      // minik yankı
+    },
+    // Lava düşme: kısa tıslama + alçak kabarcık
+    lav()    { if (!sesHazir()) return; gurultu(.5, .06, 2600, 'highpass'); nota(140, 70, .4, 'sine', .07); nota(95, 60, .25, 'sine', .04, .18); },
+    tik()    { if (sesHazir()) nota(660, 660, .05, 'sine', .04); },
+  };
+
+  /* ---------------- OYUN MANTIĞI ---------------- */
+  const bBolum = document.getElementById('bBolum'), bHamle = document.getElementById('bHamle'), bEnAz = document.getElementById('bEnAz');
+  let r, c, hareketli = false, bitti = false, hamle = 0;
+  let ekranAdi = null, basladi = false;   // hangi arayüz ekranı açık? oyun başladı mı?
+
+  function bilgiYaz() {
+    bBolum.textContent = `${['🌿', '🌊', '🌋'][BOLUMLER[bolum].dunya || 0]} Bölüm ${bolum + 1} / ${BOLUMLER.length} · ${N}×${N}`;
+    bHamle.textContent = `Hamle: ${hamle}`;
+    bEnAz.textContent  = `En az: ${BOLUMLER[bolum].enaz}`;
+  }
+  function goster() { koyun.style.transform = `translate(${c * HUCRE()}px, ${r * HUCRE()}px)`; }
+
+  function baslat(tam = true) {
+    r = BASLANGIC[0]; c = BASLANGIC[1];
+    koyun.style.transition = 'none';
+    koyun.classList.remove('kayboldu', 'yuruyor', 'sola');
+    goster(); koyun.offsetHeight;
+    koyun.style.transition = '';
+    kapi.classList.remove('acik');
+    koyun.classList.remove('dogdu'); koyun.offsetHeight; koyun.classList.add('dogdu');
+    hareketli = false; bitti = false;
+    if (tam) hamle = 0;              // düşünce hamle sayısı sıfırlanmaz
+    mesaj.textContent = '';
+    bilgiYaz();
+  }
+  function bolumGit(i) {
+    bolum = (i + BOLUMLER.length) % BOLUMLER.length;
+    sahneKur(); baslat();
+  }
+
+  const YONLER = { yukari:[-1,0], asagi:[1,0], sol:[0,-1], sag:[0,1] };
+
+  // Bir sonraki adımda ne var?  dis | saman | korkuluk | su | bos
+  function engel(r, c, dr, dc) {
+    const ben = kopruYon(r, c);
+    if (ben && ((ben === 'h' && dr !== 0) || (ben === 'v' && dc !== 0))) return 'korkuluk';
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nr >= N || nc < 0 || nc >= N) return 'dis';
+    if (duvarVar(nr, nc)) return 'saman';
+    const k = kopruYon(nr, nc);
+    if (k) return ((k === 'h' && dr !== 0) || (k === 'v' && dc !== 0)) ? 'korkuluk' : 'bos';
+    if (suVar(nr, nc)) return 'su';
+    return 'bos';
+  }
+  function sicrama(rr, cc) {
+    const d = document.createElement('div');
+    d.className = 'sicrama' + (TEMA === 2 ? ' lav' : ''); yerlestir(d, rr, cc);
+    tarla.appendChild(d); setTimeout(() => d.remove(), 1100);
+  }
+
+  function git(yon) {
+    if (hareketli || bitti || ekranAdi) return;
+    const [dr, dc] = YONLER[yon];
+
+    // Hemen önünde engel varsa hiç yürümez
+    const e0 = engel(r, c, dr, dc);
+    if (e0 === 'saman' || e0 === 'korkuluk') {
+      if (dc !== 0) koyun.classList.toggle('sola', dc < 0);
+      SES.carpma();
+      return;
+    }
+
+    hareketli = true; hamle++; bilgiYaz();
+    mesaj.textContent = '';
+    if (dc !== 0) koyun.classList.toggle('sola', dc < 0);   // sağa/sola bakma
+    koyun.classList.add('yuruyor');
+
+    const adim = setInterval(() => {
+      const e = engel(r, c, dr, dc);
+      const nr = r + dr, nc = c + dc;
+
+      // Çimenin dışına çıktı veya suya girdi → başlangıca dön
+      if (e === 'dis' || e === 'su') {
+        clearInterval(adim);
+        r = nr; c = nc; goster();
+        if (e === 'su') { sicrama(nr, nc); if (TEMA === 2) SES.lav(); else SES.su(); } else SES.dusme();
+        setTimeout(() => koyun.classList.add('kayboldu'), e === 'su' ? 200 : 60);
+        setTimeout(() => {
+          baslat(false);
+          mesaj.textContent = e === 'su' ? (TEMA === 2 ? '🔥 Lava düştün! Başa dönüyorsun.' : '💦 Suya düştün! Başa dönüyorsun.')
+                                       : '😵 Platformun dışına çıktın! Başa dönüyorsun.';
+        }, 850);
+        return;
+      }
+      // Saman balyasına ya da köprü korkuluğuna çarptı → dur
+      if (e === 'saman' || e === 'korkuluk') {
+        clearInterval(adim);
+        koyun.classList.remove('yuruyor');
+        hareketli = false;
+        SES.carpma();
+        return;
+      }
+      r = nr; c = nc; goster();
+      SES.adim();
+
+      // Çıkışa ulaştı → kapı açılır, koyun kaybolur
+      if (r === CIKIS[0] && c === CIKIS[1]) {
+        clearInterval(adim);
+        bitti = true; hareketli = false;
+        kapi.classList.add('acik');
+        SES.kazan();
+        setTimeout(() => {
+          koyun.classList.remove('yuruyor');
+          koyun.classList.add('kayboldu');
+        }, 150);
+        setTimeout(sonucGoster, 700);
+      }
+    }, 230);
+  }
+
+  /* ---------------- ARAYÜZ ---------------- */
+  const $ = id => document.getElementById(id);
+  let ilerleme = { acik: 0, yildiz: [], hepsi: false };
+  try {
+    const j = JSON.parse(localStorage.getItem('koyunBulmaca') || 'null');
+    if (j && typeof j.acik === 'number') ilerleme = Object.assign(ilerleme, j);
+  } catch (e) { /* kayıt yoksa ya da erişilemiyorsa bellekte tutulur */ }
+  const kaydet = () => { try { localStorage.setItem('koyunBulmaca', JSON.stringify(ilerleme)); } catch (e) {} };
+  const kilitli = i => !ilerleme.hepsi && i > ilerleme.acik;
+  const yildizHesapla = (h, enaz) => h <= enaz ? 3 : h <= Math.ceil(enaz * 1.5) ? 2 : 1;
+
+  function sesYaz() {
+    $('sesBtn').textContent = sesAcik ? '🔊' : '🔇';
+    $('menuSesBtn').textContent = sesAcik ? '🔊 Ses: açık' : '🔇 Ses: kapalı';
+  }
+  function menuYaz() {
+    $('oynaBtn').textContent = basladi ? '▶ Devam et'
+      : (ilerleme.acik > 0 ? `▶ Devam et · Bölüm ${Math.min(ilerleme.acik, BOLUMLER.length - 1) + 1}` : '▶ Oyna');
+    sesYaz();
+  }
+  function bolumlerCiz() {
+    const kap = $('izgaraKap'); kap.innerHTML = '';
+    const adlar = ['🌿 Çayır', '🌊 Nehir', '🌋 Lav'];
+    const gruplar = [];
+    BOLUMLER.forEach((l, i) => {
+      const d = l.dunya || 0, son = gruplar[gruplar.length - 1];
+      if (son && son[3] === d) son[2] = i + 1; else gruplar.push([adlar[d], i, i + 1, d]);
+    });
+    gruplar.forEach(([ad, a, b]) => {
+      const h = document.createElement('div'); h.className = 'grupBaslik'; h.textContent = ad; kap.appendChild(h);
+      const g = document.createElement('div'); g.className = 'izgara';
+      for (let i = a; i < b; i++) {
+        const btn = document.createElement('button');
+        const y = ilerleme.yildiz[i] || 0, k = kilitli(i);
+        btn.className = 'bl' + (k ? ' kilit' : '') + (basladi && i === bolum ? ' simdi' : '');
+        btn.disabled = k;
+        btn.title = `${BOLUMLER[i].n}×${BOLUMLER[i].n} harita`;
+        btn.innerHTML = k ? '<b>🔒</b><small>&nbsp;</small>' : `<b>${i + 1}</b><small>${'★'.repeat(y)}${'☆'.repeat(3 - y)}</small>`;
+        btn.addEventListener('click', () => { SES.tik(); basladi = true; ekranGoster(null); bolumGit(i); });
+        g.appendChild(btn);
+      }
+      kap.appendChild(g);
+    });
+    $('hepsiBtn').style.display = ilerleme.hepsi ? 'none' : '';
+  }
+  function ekranGoster(ad) {
+    ['menu', 'bolumler', 'nasil', 'sonuc'].forEach(k => $(k).classList.toggle('acik', k === ad));
+    ekranAdi = ad;
+    if (ad === 'menu') menuYaz();
+    if (ad === 'bolumler') bolumlerCiz();
+  }
+  function sonucGoster() {
+    const lv = BOLUMLER[bolum], y = yildizHesapla(hamle, lv.enaz), son = bolum === BOLUMLER.length - 1;
+    ilerleme.yildiz[bolum] = Math.max(ilerleme.yildiz[bolum] || 0, y);
+    if (!son) ilerleme.acik = Math.max(ilerleme.acik, bolum + 1);
+    kaydet();
+    $('sonucBaslik').textContent = son ? '🏆 Tüm bölümler bitti!' : (y === 3 ? '🌟 Mükemmel!' : '🎉 Bölüm tamamlandı!');
+    $('sonucYazi').textContent = `${hamle} hamlede çıktın · en az: ${lv.enaz}`;
+    $('yildizlar').innerHTML = [0, 1, 2].map(i =>
+      `<span class="yildiz${i < y ? ' dolu' : ''}" style="animation-delay:${.25 + i * .22}s">★</span>`).join('');
+    $('sonrakiBtn').style.display = son ? 'none' : '';
+    ekranGoster('sonuc');
+  }
+  function sonrakiBolum() { SES.tik(); ekranGoster(null); bolumGit(bolum + 1); }
+
+  $('oynaBtn').addEventListener('click', () => { SES.tik(); basladi = true; ekranGoster(null); });
+  $('bolumlerBtn').addEventListener('click', () => { SES.tik(); ekranGoster('bolumler'); });
+  $('nasilBtn').addEventListener('click', () => { SES.tik(); ekranGoster('nasil'); });
+  document.querySelectorAll('[data-geri]').forEach(b => b.addEventListener('click', () => { SES.tik(); ekranGoster('menu'); }));
+  $('hepsiBtn').addEventListener('click', () => { ilerleme.hepsi = true; kaydet(); bolumlerCiz(); });
+  $('menuBtn').addEventListener('click', () => { SES.tik(); ekranGoster('menu'); });
+  $('sonrakiBtn').addEventListener('click', sonrakiBolum);
+  $('tekrarBtn').addEventListener('click', () => { SES.tik(); ekranGoster(null); baslat(); });
+  $('sonucBolumlerBtn').addEventListener('click', () => { SES.tik(); ekranGoster('bolumler'); });
+  const sesDegis = () => { sesAcik = !sesAcik; sesYaz(); if (sesAcik) SES.tik(); };
+  $('sesBtn').addEventListener('click', sesDegis);
+  $('menuSesBtn').addEventListener('click', sesDegis);
+  $('yeniden').addEventListener('click', () => { SES.tik(); baslat(); });
+
+  document.addEventListener('keydown', e => {
+    if (ekranAdi === 'giris') { if (!e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); girisKapat(); } return; }
+    const harita = { ArrowUp:'yukari', ArrowDown:'asagi', ArrowLeft:'sol', ArrowRight:'sag' };
+    if (harita[e.key]) { e.preventDefault(); git(harita[e.key]); }
+    if (e.key === 'Enter' && ekranAdi === 'sonuc' && $('sonrakiBtn').style.display !== 'none') sonrakiBolum();
+    if (e.key === 'Escape') {
+      if (ekranAdi === 'menu') { if (basladi) ekranGoster(null); }
+      else if (ekranAdi === 'bolumler' || ekranAdi === 'nasil') ekranGoster('menu');
+      else if (!ekranAdi) ekranGoster('menu');
+    }
+  });
+  document.querySelectorAll('[data-yon]').forEach(b =>
+    b.addEventListener('click', () => git(b.dataset.yon)));
+
+  // Telefonda parmakla kaydırma
+  let tx = 0, ty = 0;
+  tarla.addEventListener('touchstart', e => { const t = e.changedTouches[0]; tx = t.clientX; ty = t.clientY; }, { passive: true });
+  tarla.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    git(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'sag' : 'sol') : (dy > 0 ? 'asagi' : 'yukari'));
+  }, { passive: true });
+
+  /* ---------------- AÇILIŞ EKRANI ---------------- */
+  function girisKapat() {
+    if (ekranAdi !== 'giris') return;
+    SES.tik();
+    $('giris').classList.add('gizle');
+    ekranGoster('menu');
+  }
+  $('giris').addEventListener('click', girisKapat);
+
+  /* ---------------- PWA: çevrimdışı çalışma ve "uygulamayı yükle" ---------------- */
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  let yuklemeIstegi = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); yuklemeIstegi = e; $('yukleBtn').style.display = ''; });
+  window.addEventListener('appinstalled', () => { yuklemeIstegi = null; $('yukleBtn').style.display = 'none'; });
+  $('yukleBtn').addEventListener('click', async () => {
+    if (!yuklemeIstegi) return;
+    yuklemeIstegi.prompt();
+    await yuklemeIstegi.userChoice.catch(() => {});
+    yuklemeIstegi = null; $('yukleBtn').style.display = 'none';
+  });
+
+  $('menuKoyun').innerHTML = KOYUN_SVG;
+  bolum = Math.min(ilerleme.acik, BOLUMLER.length - 1);
+  sahneKur();
+  baslat();
+  ekranAdi = 'giris';                  // oyun açılış ekranıyla başlar; dokununca menü gelir
+  $('giris').classList.remove('gizle');
+</script>
+</body>
+</html>
