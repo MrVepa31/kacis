@@ -1,6 +1,6 @@
 // Kaçış - service worker: oyunu çevrimdışı çalıştırır.
 // Oyunu güncellediğinde SURUM'u artır, eski önbellek silinir.
-const SURUM = 'koyun-v5';
+const SURUM = 'koyun-v6';
 const DOSYALAR = ['./', 'index.html', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {

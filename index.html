@@ -135,9 +135,10 @@
   .gokLav { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease;
     background: linear-gradient(180deg, #1b0d1f 0%, #5a1a22 38%, #c2481f 78%, #ff9a3c 100%); }
   body.lavTema .gokLav { opacity: 1; }
-  .gunes, .bulut { transition: filter 1.4s ease; }
-  body.lavTema .gunes { filter: hue-rotate(-38deg) saturate(1.4); }
-  body.lavTema .bulut { filter: brightness(.34) sepia(.55) hue-rotate(-18deg) saturate(1.8); }
+  /* filtre yok: hareketli öğelerde filter her karede yeniden çizilip telefonu kasıyordu */
+  body.lavTema .gunes .isik { background: radial-gradient(circle, rgba(255,150,70,.7) 0%, rgba(255,100,40,.25) 40%, rgba(255,90,30,0) 70%); }
+  body.lavTema .gunes .isinlar { background: repeating-conic-gradient(rgba(255,150,60,.34) 0 5deg, transparent 5deg 15deg); }
+  body.lavTema .gunes .disk { background: radial-gradient(circle at 40% 38%, #ffe2b0, #ff8a3a 55%, #e0491a); box-shadow: 0 0 40px 12px rgba(255,100,30,.65); }
   body.lavTema h1 { text-shadow: 0 2px 10px rgba(60,0,0,.75); }
   body.lavTema #mesaj { color: #fff; text-shadow: 0 1px 6px rgba(80,0,0,.85); }
   body.lavTema .golgeAda { background: radial-gradient(ellipse, rgba(255,90,0,.4), transparent 70%); }
@@ -145,13 +146,13 @@
     box-shadow: 0 0 0 3px #3a1d12, 0 22px 40px -6px rgba(255,80,0,.4), 0 0 46px rgba(255,100,20,.32); }
   #tarla.lav #ruzgar { background: linear-gradient(100deg, transparent 36%, rgba(255,150,50,.17) 47%, rgba(255,210,140,.1) 53%, transparent 64%); }
   #tarla.lav .kelebek { display: none; }
-  .duman { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(5px); opacity: 0;
+  .duman { position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; will-change: transform, opacity;
     background: radial-gradient(circle, rgba(105,92,90,.68), rgba(60,52,52,0) 70%);
     animation: dumanYuksel var(--s, 7s) ease-out infinite; }
   @keyframes dumanYuksel { 0% { opacity: 0; transform: translate(0,0) scale(.5); } 15% { opacity: .8; }
     100% { opacity: 0; transform: translate(var(--x, 10px), var(--yy, -90px)) scale(2.4); } }
-  .kor { position: absolute; width: 4px; height: 4px; border-radius: 50%; pointer-events: none; opacity: 0;
-    background: radial-gradient(circle, #fff0a0, #ff7a1a 60%, transparent); box-shadow: 0 0 6px 2px rgba(255,120,30,.75);
+  .kor { position: absolute; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, #fff0a0 0%, #ff7a1a 35%, rgba(255,110,20,.4) 65%, transparent 72%);
     animation: korUc var(--s, 4s) ease-out infinite; }
   @keyframes korUc { 0% { opacity: 0; transform: translate(0,0); } 10% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x, 12px), -70px); } }
   .lavTas { animation: lavAkis 4s ease-in-out infinite alternate; }
@@ -163,8 +164,19 @@
   .altDuman { position: absolute; inset: -80px -50px -50px -50px; z-index: -1; pointer-events: none; display: none; }
   body.lavTema .altDuman { display: block; }
   .altParilti { position: absolute; left: 4%; right: 4%; bottom: -34px; height: 70px; z-index: -1; border-radius: 50%; pointer-events: none; display: none;
-    background: radial-gradient(ellipse, rgba(255,110,20,.65), rgba(255,60,0,0) 70%); filter: blur(9px); animation: parla 2s ease-in-out infinite alternate; }
+    background: radial-gradient(ellipse, rgba(255,110,20,.65), rgba(255,60,0,0) 70%); animation: parla 2s ease-in-out infinite alternate; }
   body.lavTema .altParilti { display: block; }
+  /* lav yüzeyinin hafif parıltısı (ucuz: tek katman, yalnızca opaklık değişir) */
+  #tarla.lav::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 50%, rgba(255,120,30,.16), rgba(255,80,0,0) 70%); animation: parla 2.4s ease-in-out infinite alternate; }
+
+  /* ---------- Hafif efekt modu (telefonlar için) ---------- */
+  body.hafif .onda, body.hafif .lavTas, body.hafif .lavParla, body.hafif .gunes .isinlar, body.hafif .ot { animation: none !important; }
+  body.hafif .gunes .isinlar { display: none; }
+  body.hafif #ruzgar, body.hafif .altDuman, body.hafif .altParilti, body.hafif .kelebek { display: none !important; }
+  body.hafif .kor { display: none; }
+  body.hafif .ekran { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(40,110,170,.62); }
+  body.hafif.lavTema .ekran { background: rgba(60,15,10,.72); }
 
   /* ---------- Nehir ve köprü ---------- */
   .nesne.su { overflow: hidden; }
@@ -432,6 +444,7 @@
     <button class="btn ikincil" id="nasilBtn">❓ Nasıl oynanır?</button>
     <button class="btn ikincil" id="menuSesBtn">🔊 Ses: açık</button>
     <button class="btn sari" id="yukleBtn" style="display:none">📲 Uygulamayı yükle</button>
+    <button class="btn ikincil" id="efektBtn">✨ Efektler: Hafif</button>
   </div></div>
 
   <div class="ekran" id="bolumler"><div class="kart genis">
@@ -523,7 +536,21 @@
 
 
   /* ---------------- GÖKYÜZÜ: BULUTLAR ---------------- */
-  function bulutSvg(w, R) {
+  /* Hafif efekt modu: telefon / zayıf cihazlarda otomatik, menüden değiştirilebilir */
+  let HAFIF = false;
+  function hafifHesapla() {
+    let kayit = null;
+    try { kayit = localStorage.getItem('kacisEfekt'); } catch (e) {}
+    if (kayit === 'hafif') return true;
+    if (kayit === 'tam') return false;
+    const mm = q => { try { return window.matchMedia(q).matches; } catch (e) { return false; } };
+    return mm('(pointer: coarse)') || window.innerWidth < 700 || mm('(prefers-reduced-motion: reduce)')
+      || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  }
+  HAFIF = hafifHesapla();
+  document.body.classList.toggle('hafif', HAFIF);
+
+  function bulutSvg(w, R, lav, tag) {
     const h = w * .5;
     let daireler = '';
     const n = 7;
@@ -532,15 +559,22 @@
       const rr = w * (.1 + .09 * tepe + R() * .03);
       daireler += `<circle cx="${x.toFixed(1)}" cy="${(h * .72 - tepe * h * .3).toFixed(1)}" r="${rr.toFixed(1)}"/>`;
     }
+    const id = (tag || 'bg') + w;
+    const c1 = lav ? '#7a5a62' : '#ffffff', c2 = lav ? '#3d2a33' : '#dcecf8';
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-      <defs><linearGradient id="bg${w}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dcecf8"/></linearGradient></defs>
-      <g fill="url(#bg${w})">${daireler}
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+      <g fill="url(#${id})">${daireler}
         <rect x="${w * .1}" y="${h * .62}" width="${w * .8}" height="${h * .22}" rx="${h * .11}"/></g></svg>`;
   }
-  (function gokyuzu() {
-    const gok = document.getElementById('gok'), R = rastgele(9);
-    const bulutlar = [
+  let gokTema = null;
+  function gokKur(lav) {
+    if (gokTema === lav) return;
+    gokTema = lav;
+    const gok = document.getElementById('gok'), on = document.getElementById('onGok'), R = rastgele(9);
+    gok.querySelectorAll('.bulut').forEach(e => e.remove());
+    on.innerHTML = '';
+    let bulutlar = [
       { w: 260, ust: 6,  sure: 95, gecik: -20, op: .95 },
       { w: 180, ust: 18, sure: 120, gecik: -80, op: .85 },
       { w: 320, ust: 30, sure: 150, gecik: -50, op: .9 },
@@ -549,18 +583,18 @@
       { w: 200, ust: 80, sure: 100, gecik: -65, op: .75 },
       { w: 280, ust: 14, sure: 170, gecik: -140, op: .7 },
     ];
-    const onde = [
+    let onde = [
       { w: 300, ust: 34, sure: 85,  gecik: -30, op: .26 },
       { w: 230, ust: 52, sure: 110, gecik: -75, op: .22 },
       { w: 340, ust: 68, sure: 95,  gecik: -10, op: .2 },
     ];
-    const on = document.getElementById('onGok');
+    if (HAFIF) { bulutlar = bulutlar.slice(0, 4); onde = []; }
     onde.forEach(b => {
       const d = document.createElement('div');
       d.className = 'bulut';
       d.style.top = b.ust + '%'; d.style.opacity = b.op;
       d.style.animationDuration = b.sure + 's'; d.style.animationDelay = b.gecik + 's';
-      d.innerHTML = bulutSvg(b.w, R).replace(/id="bg\d+"/, 'id="bo' + b.w + '"').replace(/url\(#bg\d+\)/, 'url(#bo' + b.w + ')');
+      d.innerHTML = bulutSvg(b.w, R, lav, 'bo');
       on.appendChild(d);
     });
     bulutlar.forEach(b => {
@@ -570,10 +604,11 @@
       d.style.opacity = b.op;
       d.style.animationDuration = b.sure + 's';
       d.style.animationDelay = b.gecik + 's';
-      d.innerHTML = bulutSvg(b.w, R);
+      d.innerHTML = bulutSvg(b.w, R, lav, 'bg');
       gok.appendChild(d);
     });
-  })();
+  }
+  gokKur(false);
 
   /* ---------------- VOLKANİK ZEMİN (lav dünyası) ---------------- */
   function volkanikZemin(g, boyut, R, alan) {
@@ -680,9 +715,10 @@
     const R = rastgele(900 + N), boyut = HUCRE() * N;
     const altKap = document.getElementById('altDuman');
     altKap.innerHTML = '';
+    const f = HAFIF ? .3 : 1;
     if (TEMA === 2) {
       // Lav dünyası: tahtadan yükselen duman ve kıvılcımlar
-      for (let i = 0; i < Math.round(N * 1.1); i++) {
+      for (let i = 0; i < Math.round(N * 1.1 * f); i++) {
         const w = HUCRE() * (.7 + R() * 1.1), d = document.createElement('div');
         d.className = 'duman';
         d.style.width = d.style.height = w + 'px';
@@ -693,7 +729,7 @@
         d.style.animationDelay = (-R() * 9).toFixed(1) + 's';
         kap.appendChild(d);
       }
-      for (let i = 0; i < Math.round(N * 1.8); i++) {
+      for (let i = 0; i < Math.round(N * 1.8 * f); i++) {
         const d = document.createElement('div');
         d.className = 'kor';
         d.style.left = (R() * boyut) + 'px'; d.style.top = (R() * boyut) + 'px';
@@ -704,7 +740,7 @@
       }
       // platformun altından ve kenarlarından çıkan koyu duman
       const gen = boyut + 100, yuk = boyut + 130;
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < (HAFIF ? 0 : 10); i++) {
         const w = 40 + R() * 70, d = document.createElement('div');
         d.className = 'duman';
         d.style.width = d.style.height = w + 'px';
@@ -719,7 +755,7 @@
       return;
     }
     const yesil = ['#2f8a2a','#3f9c30','#52b23b','#6cc84a','#85dc5a','#9be66b'];
-    const adet = Math.round(N * N * 1.2);
+    const adet = Math.round(N * N * 1.2 * f);
     for (let i = 0; i < adet; i++) {
       const w = HUCRE() * (.26 + R() * .14), h = w * 1.15;
       const d = document.createElement('div');
@@ -1024,9 +1060,10 @@
     TEMA = lv.dunya || 0;
     document.body.classList.toggle('lavTema', TEMA === 2);
     tarla.classList.toggle('lav', TEMA === 2);
-    const hs = Math.max(24, Math.floor(Math.min(460, window.innerWidth - 40) / N));
+    const hs = Math.max(16, Math.floor(Math.min(460, window.innerWidth - 40) / N));
     document.documentElement.style.setProperty('--hucre', hs + 'px');
     document.documentElement.style.setProperty('--n', N);
+    gokKur(TEMA === 2);
     cimenCiz(); otlariKur();
     CIKIS = lv.cikis; SAMANLAR = lv.saman; SULAR = lv.su || []; KOPRULER = lv.kopru || [];
     SULAR.forEach(([r, c]) => nesneEkle('su', r, c, suSvg(r, c)));
@@ -1217,6 +1254,7 @@
     $('oynaBtn').textContent = basladi ? '▶ Devam et'
       : (ilerleme.acik > 0 ? `▶ Devam et · Bölüm ${Math.min(ilerleme.acik, BOLUMLER.length - 1) + 1}` : '▶ Oyna');
     sesYaz();
+    $('efektBtn').textContent = HAFIF ? '✨ Efektler: Hafif' : '✨ Efektler: Tam';
   }
   function bolumlerCiz() {
     const kap = $('izgaraKap'); kap.innerHTML = '';
@@ -1275,6 +1313,12 @@
   const sesDegis = () => { sesAcik = !sesAcik; sesYaz(); if (sesAcik) SES.tik(); };
   $('sesBtn').addEventListener('click', sesDegis);
   $('menuSesBtn').addEventListener('click', sesDegis);
+  $('efektBtn').addEventListener('click', () => {
+    HAFIF = !HAFIF;
+    try { localStorage.setItem('kacisEfekt', HAFIF ? 'hafif' : 'tam'); } catch (e) {}
+    document.body.classList.toggle('hafif', HAFIF);
+    SES.tik(); gokTema = null; gokKur(TEMA === 2); otlariKur(); menuYaz();
+  });
   $('yeniden').addEventListener('click', () => { SES.tik(); baslat(); });
 
   document.addEventListener('keydown', e => {
